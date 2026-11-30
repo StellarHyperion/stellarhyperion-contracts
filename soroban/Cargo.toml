@@ -17,7 +17,7 @@ repository = "https://github.com/StellarHyperion/stellarhyperion-contracts"
 rust-version = "1.87"
 
 [workspace.dependencies]
-soroban-sdk = "29.0.1"
+soroban-sdk = "30.0.0"
 hyperion-core = { path = "crates/hyperion-core" }
 
 [profile.release]
