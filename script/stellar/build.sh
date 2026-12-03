@@ -18,6 +18,12 @@ WARN=$((LIMIT * 2 / 3))
 
 output_dir=$(mktemp -d)
 trap 'rm -rf -- "$output_dir"' EXIT
+target_dir=$(
+  cd "$SOROBAN_DIR"
+  cargo metadata --no-deps --locked --format-version 1 \
+    | node -pe 'JSON.parse(require("node:fs").readFileSync(0, "utf8")).target_directory'
+)
+wasm_dir="$target_dir/wasm32v1-none/release"
 note "building"
 (cd "$SOROBAN_DIR" && stellar contract build --locked --out-dir "$output_dir")
 
@@ -40,6 +46,8 @@ for wasm in "$output_dir"/hyperion_*.wasm; do
     printf '   %-40s %6d bytes (%d bytes remaining)\n' "$name" "$size" "$remaining"
   fi
 done
+mkdir -p "$wasm_dir"
+cp -- "$output_dir"/hyperion_*.wasm "$wasm_dir/"
 
 [ "$problems" -eq 0 ] || die "$problems contract(s) exceed the 64KB ledger limit"
 printf '\n\033[32mAll contracts fit.\033[0m\n'
