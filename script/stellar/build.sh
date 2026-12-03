@@ -16,24 +16,28 @@ LIMIT=$((64 * 1024))
 # room for the next feature, which is worth knowing before the build that fails.
 WARN=$((LIMIT * 2 / 3))
 
+output_dir=$(mktemp -d)
+trap 'rm -rf -- "$output_dir"' EXIT
 note "building"
-( cd "$SOROBAN_DIR" && stellar contract build >/tmp/hyperion-soroban-build.log 2>&1 ) \
-  || { tail -25 /tmp/hyperion-soroban-build.log; die "build"; }
+(cd "$SOROBAN_DIR" && stellar contract build --locked --out-dir "$output_dir")
 
 note "sizes"
 problems=0
-for wasm in "$WASM_DIR"/hyperion_*.wasm; do
-  [ -f "$wasm" ] || continue
+for contract in router adapter_cctp adapter_axelar adapter_allbridge; do
+  name="hyperion_${contract}.wasm"
+  [ -s "$output_dir/$name" ] || die "missing or empty build artifact: $name"
+done
+for wasm in "$output_dir"/hyperion_*.wasm; do
   size=$(stat -c%s "$wasm")
   name=$(basename "$wasm")
-  pct=$((size * 100 / LIMIT))
+  remaining=$((LIMIT - size))
   if [ "$size" -gt "$LIMIT" ]; then
-    printf '   \033[31m%-40s %6.1f KB  %3d%% of the limit, too big to deploy\033[0m\n' "$name" "$(echo "$size" | awk '{print $1/1024}')" "$pct"
+    printf '   \033[31m%-40s %6d bytes (%d over the %d-byte limit)\033[0m\n' "$name" "$size" "$((-remaining))" "$LIMIT"
     problems=$((problems + 1))
   elif [ "$size" -gt "$WARN" ]; then
-    printf '   \033[33m%-40s %6.1f KB  %3d%% of the limit\033[0m\n' "$name" "$(echo "$size" | awk '{print $1/1024}')" "$pct"
+    printf '   \033[33m%-40s %6d bytes (%d bytes remaining)\033[0m\n' "$name" "$size" "$remaining"
   else
-    printf '   %-40s %6.1f KB  %3d%%\n' "$name" "$(echo "$size" | awk '{print $1/1024}')" "$pct"
+    printf '   %-40s %6d bytes (%d bytes remaining)\n' "$name" "$size" "$remaining"
   fi
 done
 

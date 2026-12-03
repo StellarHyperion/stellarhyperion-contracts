@@ -182,6 +182,78 @@ jobs:
         working-directory: evm
         run: forge fmt --check
 
+  contract-wasm:
+    name: Soroban WASM size
+    needs: pr-safety-preflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      STELLAR_CLI_VERSION: 28.1.0
+      STELLAR_CLI_SHA256: c1680deee94301d33ada7a17f98411e642a4248c727afbd2e43050d345746462
+    steps:
+      - name: Restrict build network access
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c
+        with:
+          egress-policy: block
+          disable-sudo-and-containers: true
+          disable-telemetry: true
+          allowed-endpoints: >-
+            github.com:443
+            api.github.com:443
+            release-assets.githubusercontent.com:443
+            static.rust-lang.org:443
+            index.crates.io:443
+            static.crates.io:443
+
+      - name: Check out the tested source and its parents
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Check whether the tested snapshot changes WASM inputs
+        id: scope
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [[ "$BASE_SHA" =~ ^[0-9a-f]{40}$ && "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]] &&
+             git merge-base --is-ancestor "$BASE_SHA" "$HEAD_SHA" &&
+             git diff --quiet --no-ext-diff "$BASE_SHA" "$HEAD_SHA" -- soroban .cargo \
+               Cargo.toml Cargo.lock rust-toolchain rust-toolchain.toml \
+               script/stellar/build.sh script/stellar/lib.sh script/stellar/test/wasm-build.test.mjs \
+               .github/workflows/dev-ci.yml .github/workflows/soroban.yml; then
+            echo "No changes to Soroban WASM build inputs."
+            echo "unchanged=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install the Soroban Rust toolchain
+        if: steps.scope.outputs.unchanged != 'true'
+        working-directory: soroban
+        run: rustup toolchain install --profile minimal
+
+      - name: Install the same checksum-verified Stellar CLI as release CI
+        if: steps.scope.outputs.unchanged != 'true'
+        working-directory: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.local/bin"
+          tarball="stellar-cli-${STELLAR_CLI_VERSION}-x86_64-unknown-linux-gnu.tar.gz"
+          curl --fail --silent --show-error --location --retry 3 --max-time 60 \
+            --output "$tarball" \
+            "https://github.com/stellar/stellar-cli/releases/download/v${STELLAR_CLI_VERSION}/${tarball}"
+          echo "${STELLAR_CLI_SHA256}  ${tarball}" | sha256sum --check --strict
+          tar -xzf "$tarball" -C "$HOME/.local/bin" stellar
+
+      - name: Check WASM budget diagnostics
+        if: steps.scope.outputs.unchanged != 'true'
+        run: node --test script/stellar/test/wasm-build.test.mjs
+
+      - name: Build locked Soroban WASM and enforce the ledger limit
+        if: steps.scope.outputs.unchanged != 'true'
+        run: script/stellar/build.sh
+
   gate:
     name: dev gate
     runs-on: ubuntu-latest
@@ -194,6 +266,7 @@ jobs:
         supply-chain,
         pr-description,
         contract-format,
+        contract-wasm,
       ]
     steps:
       - name: Require every development check to pass
@@ -204,6 +277,7 @@ jobs:
           PR_DESCRIPTION: ${{ needs.pr-description.result }}
           REQUIRE_PR_DESCRIPTION: ${{ github.event_name == 'pull_request' }}
           CONTRACT_FORMAT: ${{ needs.contract-format.result }}
+          CONTRACT_WASM: ${{ needs.contract-wasm.result }}
         run: |
           set -eu
           test "$PR_SAFETY_PREFLIGHT" = success
@@ -215,3 +289,4 @@ jobs:
             test "$PR_DESCRIPTION" = skipped
           fi
           test "$CONTRACT_FORMAT" = success
+          test "$CONTRACT_WASM" = success
