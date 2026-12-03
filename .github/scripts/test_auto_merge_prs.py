@@ -285,6 +285,30 @@ class AutoMergeTests(unittest.TestCase):
                 self.api.issue = issue
                 self.assert_wait("real StellarHyperion issue")
 
+    def test_dependency_release_notes_cannot_supply_or_break_issue_links(self):
+        self.api.pr.update(title="Bump a dependency", user={"login": "dependabot[bot]", "type": "Bot"},
+                           body='<details><summary>Release notes</summary><details>Nested notes</details>'
+                                '<a href="https://redirect.github.com/upstream/project/pull/5838">#5838</a>'
+                                ' and #42</details>')
+        request = self.api.request
+
+        def missing_changelog_issue(path, method="GET", data=None):
+            if path.endswith("/issues/5838"):
+                raise urllib.error.HTTPError("https://api.github.com", 404, "not found", {}, None)
+            return request(path, method, data)
+
+        with patch.object(self.api, "request", side_effect=missing_changelog_issue):
+            self.assert_wait("real StellarHyperion issue")
+            self.api.refs.add((REPO.lower(), 42))
+            self.assertEqual(self.bot.issues(self.api.pr)[0][1], 42)
+            self.api.refs.clear()
+            self.api.pr["body"] += "\nCloses #42"
+            self.assertEqual(self.bot.issues(self.api.pr)[0][1], 42)
+
+    def test_regular_contributors_can_refer_to_issues_in_details(self):
+        self.api.pr.update(title="Fix a bug", body="<details>Related #42</details>")
+        self.assertEqual(self.bot.issues(self.api.pr)[0][1], 42)
+
     def test_current_description_is_validated_even_after_green_ci(self):
         self.api.pr["body"] = "Closes #42"
         self.assert_wait("Include exactly one")
