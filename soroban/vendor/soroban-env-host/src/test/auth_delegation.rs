@@ -1,4 +1,3 @@
-use ed25519_dalek::SigningKey;
 use rand::seq::SliceRandom;
 use rand::{thread_rng, Rng};
 use soroban_builtin_sdk_macros::contracttype;
@@ -10,7 +9,7 @@ use crate::builtin_contracts::account_contract::{
 };
 use crate::builtin_contracts::base_types::{BytesN, Vec as HostVec};
 use crate::builtin_contracts::testutils::{
-    account_to_address, create_account, signing_key_to_account_id, TestSigner,
+    account_to_address, create_account, signing_key_from_rng, signing_key_to_account_id, TestSigner,
 };
 use crate::DEFAULT_HOST_DEPTH_LIMIT;
 use crate::{
@@ -1605,7 +1604,7 @@ fn test_builtin_delegated_signer_with_classic_accounts() {
     let test = DelegatedAuthTest::setup(3);
     let mut rng = thread_rng();
     let keys = (0..5)
-        .map(|_| SigningKey::generate(&mut rng))
+        .map(|_| signing_key_from_rng(&mut rng))
         .collect::<Vec<_>>();
 
     let single_signer_account = signing_key_to_account_id(&keys[0]);

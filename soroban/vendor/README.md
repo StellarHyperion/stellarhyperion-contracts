@@ -1,4 +1,4 @@
-# Native Soroban host security patch
+# Soroban native dependency security patches
 
 `soroban-env-host/` contains the published `soroban-env-host` 29.0.1 crate sources,
 with the reviewed changes below and a local RustCrypto compatibility patch for
@@ -36,6 +36,24 @@ S before verification.
 Upstream trailing whitespace in the hostile-WASM test table is removed separately
 from the cryptography patch.
 
+## Dalek upgrade (RUSTSEC-2026-0620)
+
+The workspace and standalone host now use `ed25519-dalek` 3.0.0 and
+`curve25519-dalek` 5.1.0. Upgrading only the host's Curve25519 dependency leaves
+a vulnerable 4.x version behind because Soroban's host and SDK `testutils`
+require Ed25519 2.x upstream. The host keeps strict verification and uses its
+existing seeded RNG to fill the same 32-byte test signing seeds it used before.
+The Allbridge test signer also uses Ed25519 3.0.0.
+
+`soroban-sdk/` is the published SDK 29.0.1 archive, SHA-256
+`6a3b97a76c88f413859bb670903b63af54d7ddb03303a5bd585fee8b9f2a3d8f`,
+from Stellar's revision `e1671a0cb58d4b8c0bb8de115caf080ca01676e8`. The
+`soroban-sdk-dalek.patch` overlay changes only its native and test manifests.
+The SDK's original lockfile and three test/doc WASMs are omitted; consumers use
+the workspace lockfile. Its upstream license and all library source are retained.
+See Stellar's tracking issue `stellar/rs-soroban-env#1776`. Remove the SDK
+overlay once a compatible upstream release updates its native Dalek dependencies.
+
 ## Verification and maintenance
 
 `../../.github/scripts/verify_vendor_provenance.py` verifies every vendored file
@@ -57,9 +75,10 @@ python3 -B .github/scripts/verify_vendor_provenance.py --offline
 ```
 
 `--offline` verifies actual local bytes and dependency boundaries without a
-download. For full reconstruction without network access, pass an existing
-archive with `--archive /path/to/soroban-env-host-29.0.1.crate`; its checksum is
-always rechecked. Run the mutation regressions with that same cached archive:
+download. For full reconstruction without network access, pass both
+`--archive /path/to/soroban-env-host-29.0.1.crate` and
+`--sdk-archive /path/to/soroban-sdk-29.0.1.crate`; both checksums are rechecked.
+Run the mutation regressions with the cached host archive:
 
 ```sh
 VENDOR_PROVENANCE_ARCHIVE=/path/to/soroban-env-host-29.0.1.crate \

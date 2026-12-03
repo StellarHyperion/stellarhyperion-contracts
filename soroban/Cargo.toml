@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-exclude = ["vendor/soroban-env-host"]
+exclude = ["vendor/soroban-env-host", "vendor/soroban-sdk"]
 members = [
     "crates/hyperion-core",
     "crates/hyperion-router",
@@ -37,3 +37,4 @@ debug-assertions = true
 # Native host compatibility patch; provenance and regression suites are in vendor/README.md.
 [patch.crates-io]
 soroban-env-host = { path = "vendor/soroban-env-host" }
+soroban-sdk = { path = "vendor/soroban-sdk" }

@@ -1,4 +1,4 @@
-use crate::builtin_contracts::testutils::AccountContractSigner;
+use crate::builtin_contracts::testutils::{signing_key_from_rng, AccountContractSigner};
 use crate::crypto::sha256_hash_from_bytes_raw;
 use crate::{
     budget::{AsBudget, Budget},
@@ -31,7 +31,6 @@ use crate::{
     Host, HostError, LedgerInfo,
 };
 use crate::{ErrorHandler, ModuleCache};
-use ed25519_dalek::SigningKey;
 use expect_test::expect;
 use pretty_assertions::assert_eq;
 use rand::rngs::StdRng;
@@ -3174,8 +3173,8 @@ fn test_invoke_contract_without_footprint_fails() {
 fn test_classic_account_auth_using_simulation() {
     let mut prng = StdRng::from_seed([123; 32]);
     let keys = vec![
-        SigningKey::generate(&mut prng),
-        SigningKey::generate(&mut prng),
+        signing_key_from_rng(&mut prng),
+        signing_key_from_rng(&mut prng),
     ];
     let signers = vec![TestSigner::account(&keys[0]), TestSigner::account(&keys[1])];
 
@@ -3369,7 +3368,7 @@ fn test_create_contract_authorized_by_custom_account() {
     let ledger_info = default_ledger_info();
     let account_contract = CreateContractData::new([1; 32], SIMPLE_ACCOUNT_CONTRACT);
     let mut prng = StdRng::from_seed(prng_seed());
-    let account_key = SigningKey::generate(&mut prng);
+    let account_key = signing_key_from_rng(&mut prng);
     let dummy_host = Host::test_host();
     let signers = vec![TestSigner::AccountContract(AccountContractSigner {
         address: dummy_host
@@ -3452,7 +3451,7 @@ mod nonce_collision_tests {
         stored_nonce: i64,
     ) -> InvokeHostFunctionHelperResult {
         let mut prng = StdRng::from_seed(seed);
-        let signer_key = SigningKey::generate(&mut prng);
+        let signer_key = signing_key_from_rng(&mut prng);
         let signer_address = TestSigner::account(&signer_key).sc_address();
         let signer_account_id = TestSigner::account(&signer_key).account_id();
 

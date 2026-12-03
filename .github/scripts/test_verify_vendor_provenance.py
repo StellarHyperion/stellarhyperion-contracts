@@ -62,6 +62,12 @@ class VendorTests(unittest.TestCase):
             with self.subTest(path=name), self.modified(self.host / name, b"tampered patch output\n"):
                 self.assertIn(f"vendored byte mismatch: {name}", self.verify())
 
+    def test_sdk_source_and_patch_mutations_are_rejected(self):
+        for name, error in [("soroban-sdk/src/lib.rs", "SDK source digest mismatch"),
+                            ("soroban-sdk-dalek.patch", "SDK patch checksum mismatch")]:
+            with self.subTest(name=name), self.modified(self.vendor / name, b"unreviewed bytes\n"):
+                self.assertEqual(provenance.verify_sdk(root=self.root, offline=True), [error])
+
     def test_source_only_and_added_files_have_no_exemption(self):
         for name in self.manifest["source_only_paths"] + self.manifest["added_paths"]:
             with self.subTest(path=name), self.modified(self.host / name, b"tampered overlay\n"):
@@ -157,7 +163,9 @@ class VendorTests(unittest.TestCase):
     def test_workspace_exclusion_patch_and_members_are_enforced(self):
         workspace = self.root / "soroban/Cargo.toml"
         original = workspace.read_text()
-        cases = [original.replace('exclude = ["vendor/soroban-env-host"]', 'exclude = []'),
+        cases = [original.replace('"vendor/soroban-env-host", "vendor/soroban-sdk"', '"vendor/soroban-sdk"'),
+                 original.replace('"vendor/soroban-env-host", "vendor/soroban-sdk"', '"vendor/soroban-env-host"'),
+                 original.replace('soroban-sdk = { path = "vendor/soroban-sdk" }', ''),
                  original.replace('path = "vendor/soroban-env-host"', 'path = "elsewhere"'),
                  original.replace('members = [', 'members = ["vendor/./soroban-env-host",'),
                  original.replace('members = [', 'members = ["vendor/*",')]
