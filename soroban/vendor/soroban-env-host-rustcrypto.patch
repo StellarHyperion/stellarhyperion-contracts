@@ -3,33 +3,82 @@
 @@ -14 +14 @@
 -rust-version = "1.84.0"
 +rust-version = "1.87"
+@@ -125 +125 @@
+-version = ">=4.1.3"
++version = "5.1.0"
 @@ -130 +130 @@
 -version = "0.16.7"
 +version = "0.17.0"
-@@ -138 +138 @@
+@@ -134,2 +134 @@
+-version = "2.0.0"
+-features = ["rand_core"]
++version = "3.0.0"
+@@ -138 +137 @@
 -version = "0.13.5"
 +version = "0.14.3"
-@@ -155 +155 @@
+@@ -155 +154 @@
 -version = "0.13.3"
 +version = "0.14.0"
-@@ -172 +172 @@
+@@ -172 +171 @@
 -version = "0.13.2"
 +version = "0.14.0"
-@@ -186 +186 @@
+@@ -186 +185 @@
 -version = "0.7.2"
 +version = "0.8.1"
-@@ -238 +238 @@
+@@ -238 +237 @@
 -version = "0.13.1"
 +version = "0.14.0"
-@@ -257 +257 @@
+@@ -257 +256 @@
 -version = "0.13.2"
 +version = "0.14.0"
-@@ -301,0 +302,5 @@
+@@ -301,0 +301,5 @@
 +
 +[[test]]
 +name = "hyperion_crypto_compatibility"
 +path = "tests/hyperion_crypto_compatibility.rs"
 +required-features = ["testutils"]
+--- a/benches/common/cost_types/compute_ed25519_pubkey.rs
++++ b/benches/common/cost_types/compute_ed25519_pubkey.rs
+@@ -3 +3 @@
+-use rand::rngs::StdRng;
++use rand::{rngs::StdRng, RngCore};
+@@ -16 +16,3 @@
+-        let key = SigningKey::generate(rng);
++        let mut seed = [0; ed25519_dalek::SECRET_KEY_LENGTH];
++        rng.fill_bytes(&mut seed);
++        let key = SigningKey::from_bytes(&seed);
+--- a/benches/common/cost_types/verify_ed25519_sig.rs
++++ b/benches/common/cost_types/verify_ed25519_sig.rs
+@@ -3 +3 @@
+-use rand::rngs::StdRng;
++use rand::{rngs::StdRng, RngCore};
+@@ -19 +19,3 @@
+-        let signingkey: SigningKey = SigningKey::generate(rng);
++        let mut seed = [0; ed25519_dalek::SECRET_KEY_LENGTH];
++        rng.fill_bytes(&mut seed);
++        let signingkey = SigningKey::from_bytes(&seed);
+--- a/src/builtin_contracts/testutils.rs
++++ b/src/builtin_contracts/testutils.rs
+@@ -8 +8 @@
+-use rand::Rng;
++use rand::{CryptoRng, Rng, RngCore};
+@@ -27,0 +28,6 @@
++pub(crate) fn signing_key_from_rng(rng: &mut (impl CryptoRng + RngCore)) -> SigningKey {
++    let mut seed = [0; ed25519_dalek::SECRET_KEY_LENGTH];
++    rng.fill_bytes(&mut seed);
++    SigningKey::from_bytes(&seed)
++}
++
+@@ -29 +35 @@
+-    host.with_test_prng(|chacha| Ok(SigningKey::generate(chacha)))
++    host.with_test_prng(|chacha| Ok(signing_key_from_rng(chacha)))
+--- a/src/cost_runner/util.rs
++++ b/src/cost_runner/util.rs
+@@ -45,3 +45 @@
+-            recovered_key
+-                .to_encoded_point(/*compress:*/ false)
+-                .as_bytes(),
++            recovered_key.to_sec1_point(/*compress:*/ false).as_bytes(),
 --- a/src/crypto/mod.rs
 +++ b/src/crypto/mod.rs
 @@ -12 +12 @@
@@ -53,13 +102,34 @@
 -                .to_encoded_point(/*compress:*/ false)
 -                .as_bytes(),
 +            recovered_key.to_sec1_point(/*compress:*/ false).as_bytes(),
---- a/src/cost_runner/util.rs
-+++ b/src/cost_runner/util.rs
-@@ -45,3 +45 @@
--            recovered_key
--                .to_encoded_point(/*compress:*/ false)
--                .as_bytes(),
-+            recovered_key.to_sec1_point(/*compress:*/ false).as_bytes(),
+--- a/src/test/auth_delegation.rs
++++ b/src/test/auth_delegation.rs
+@@ -1 +0,0 @@
+-use ed25519_dalek::SigningKey;
+@@ -13 +12 @@
+-    account_to_address, create_account, signing_key_to_account_id, TestSigner,
++    account_to_address, create_account, signing_key_from_rng, signing_key_to_account_id, TestSigner,
+@@ -1608 +1607 @@
+-        .map(|_| SigningKey::generate(&mut rng))
++        .map(|_| signing_key_from_rng(&mut rng))
+--- a/src/test/e2e_tests.rs
++++ b/src/test/e2e_tests.rs
+@@ -1 +1 @@
+-use crate::builtin_contracts::testutils::AccountContractSigner;
++use crate::builtin_contracts::testutils::{signing_key_from_rng, AccountContractSigner};
+@@ -34 +33,0 @@
+-use ed25519_dalek::SigningKey;
+@@ -3177,2 +3176,2 @@
+-        SigningKey::generate(&mut prng),
+-        SigningKey::generate(&mut prng),
++        signing_key_from_rng(&mut prng),
++        signing_key_from_rng(&mut prng),
+@@ -3372 +3371 @@
+-    let account_key = SigningKey::generate(&mut prng);
++    let account_key = signing_key_from_rng(&mut prng);
+@@ -3455 +3454 @@
+-        let signer_key = SigningKey::generate(&mut prng);
++        let signer_key = signing_key_from_rng(&mut prng);
 --- a/tests/secp256r1_sig_ver.rs
 +++ b/tests/secp256r1_sig_ver.rs
 @@ -2,2 +2,2 @@

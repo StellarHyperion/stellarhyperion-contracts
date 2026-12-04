@@ -1,6 +1,6 @@
 use crate::common::HostCostMeasurement;
 use ed25519_dalek::{Signature, Signer, SigningKey, VerifyingKey};
-use rand::rngs::StdRng;
+use rand::{rngs::StdRng, RngCore};
 use soroban_env_host::{
     cost_runner::{VerifyEd25519SigRun, VerifyEd25519SigSample},
     Host,
@@ -16,7 +16,9 @@ impl HostCostMeasurement for VerifyEd25519SigMeasure {
 
     fn new_random_case(_host: &Host, rng: &mut StdRng, input: u64) -> VerifyEd25519SigSample {
         let size = Self::INPUT_BASE_SIZE + input * Self::STEP_SIZE;
-        let signingkey: SigningKey = SigningKey::generate(rng);
+        let mut seed = [0; ed25519_dalek::SECRET_KEY_LENGTH];
+        rng.fill_bytes(&mut seed);
+        let signingkey = SigningKey::from_bytes(&seed);
         let key: VerifyingKey = signingkey.verifying_key();
         let msg: Vec<u8> = (0..size).map(|x| x as u8).collect();
         let sig: Signature = signingkey.sign(msg.as_slice());

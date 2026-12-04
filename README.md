@@ -262,8 +262,7 @@ Soroban has a hard 64KB ceiling per contract, enforced by the ledger rather than
 | `hyperion_adapter_axelar.wasm`    | 27,287 bytes | 41.6%        |
 | `hyperion_adapter_allbridge.wasm` | 30,135 bytes | 46.0%        |
 
-These are the October 29 local build sizes against the 65,536-byte limit. They describe the current source build; active deployed code hashes are recorded in the activation runbook. The router at about eighty-five percent is worth watching. `script/stellar/build.sh` warns past two thirds and
-fails past the limit, so this stops being a surprise.
+These are an October 29 build snapshot, not the current source or deployed sizes. Run `script/stellar/build.sh` for exact sizes and remaining bytes. The `dev gate` runs that same locked build for Soroban changes and fails on missing artifacts or anything over 65,536 bytes. Unrelated PRs skip the build. The `main` release gate still runs the full suite, including WASM validation. Active deployed code hashes are recorded in the activation runbook.
 
 ## Working on it
 

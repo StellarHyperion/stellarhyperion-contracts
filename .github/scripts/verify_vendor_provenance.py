@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify exact native host bytes against the reviewed upstream archive and patch."""
+"""Verify the Soroban host and SDK overlays against pinned upstream archives."""
 
 from __future__ import annotations
 
@@ -22,9 +22,17 @@ import urllib.request
 ROOT = Path(__file__).resolve().parents[2]
 ARCHIVE_URL = "https://static.crates.io/crates/soroban-env-host/soroban-env-host-29.0.1.crate"
 ARCHIVE_DIRECTORY = "soroban-env-host-29.0.1"
+SDK_ARCHIVE_DIRECTORY = "soroban-sdk-29.0.1"
+SDK_ARCHIVE_URL = f"https://static.crates.io/crates/soroban-sdk/{SDK_ARCHIVE_DIRECTORY}.crate"
+SDK_ARCHIVE_SHA256 = "6a3b97a76c88f413859bb670903b63af54d7ddb03303a5bd585fee8b9f2a3d8f"
+SDK_PATCH_SHA256 = "08510195d65534853069699e36fa574c6b93e9592d17c8a1897f6befe31abc79"
+SDK_TREE_SHA256 = "74bbb90e53450a5cd4bd0590879eb0baddad8749a42b6b68056771745143a067"
+SDK_LICENSE_SHA256 = "1d8e79dfd4c7a8702e6fa49e45a2f1b4b553a9507b29b2dc14d3656b7c47862f"
+SDK_OMISSIONS = ("Cargo.lock", "doctest_fixtures/contract.wasm",
+                 "doctest_fixtures/contract_with_constructor.wasm", "test_wasms/test_contract_data.wasm")
 MAX_ARCHIVE_BYTES = 16 * 1024 * 1024
 MAX_EXTRACTED_BYTES = 32 * 1024 * 1024
-EXPECTED_TREE_SHA256 = "f56ace5e639366ecb677c2bc26fd2b1692affbd753df1cd4b6c52b157bfe5463"
+EXPECTED_TREE_SHA256 = "4500179f307744865ef8da2d3ddd68dde40b3d9bc7fb685f819bfc8a3eec47be"
 # Updating these pins requires reviewing the archive, patch and every overlay together.
 EXPECTED_METADATA = {
     "crate": "soroban-env-host",
@@ -34,14 +42,14 @@ EXPECTED_METADATA = {
     "archive_sha256": "e545c3ba835e63894f23dae1e5f1e0221b0b15ae2f119ddeb88c5eb2b4ae9751",
     "license_sha256": "1d8e79dfd4c7a8702e6fa49e45a2f1b4b553a9507b29b2dc14d3656b7c47862f",
     "patch_file": "soroban-env-host-rustcrypto.patch",
-    "patch_sha256": "48a21c883fafa443d1df73c3d58ba147415b12fe2f2cd2e923619d2e9e97ef0d",
-    "patch_paths": ["Cargo.toml", "src/crypto/mod.rs", "src/cost_runner/util.rs", "tests/secp256r1_sig_ver.rs"],
+    "patch_sha256": "e4a061e5ef3a477e37b0b11cd19162c256b6ce59293d4a07d56e2e5300bc617e",
+    "patch_paths": ["Cargo.toml", "benches/common/cost_types/compute_ed25519_pubkey.rs", "benches/common/cost_types/verify_ed25519_sig.rs", "src/builtin_contracts/testutils.rs", "src/cost_runner/util.rs", "src/crypto/mod.rs", "src/test/auth_delegation.rs", "src/test/e2e_tests.rs", "tests/secp256r1_sig_ver.rs"],
     "source_only_paths": ["Cargo.lock", "src/test/hostile.rs"],
     "added_paths": ["LICENSE", "tests/hyperion_crypto_compatibility.rs"],
     "omitted_archive_paths": ["src/test/hostile_inputs/example_add_i32.wasm", "src/test/hostile_inputs/smoke.wasm"],
     "vector_test": "tests/hyperion_crypto_compatibility.rs",
     "source_only_sha256": {
-        "Cargo.lock": "8847b998cafdb8c56151293aa2b18465e8efd9525ee1e0c7820769aba5657c0c",
+        "Cargo.lock": "12589e7f90b13118d9321a08ce4215bff5efedadf134dea3d34c0d3aaf1e03ba",
         "src/test/hostile.rs": "5df2d5f06aa6e82bffd1e3a4d3836a4377e7de6921a40e4a11158fb01539e6cf",
     },
     "added_sha256": {
@@ -180,6 +188,10 @@ def verify_dependencies(root: Path) -> list[str]:
         errors.append("native host is not excluded from the Soroban workspace")
     if table(table(workspace, "patch"), "crates-io").get("soroban-env-host") != {"path": "vendor/soroban-env-host"}:
         errors.append("native host patch is not pinned to the vendored path")
+    if "vendor/soroban-sdk" not in string_list(workspace_section, "exclude"):
+        errors.append("vendored SDK is not excluded from the Soroban workspace")
+    if table(table(workspace, "patch"), "crates-io").get("soroban-sdk") != {"path": "vendor/soroban-sdk"}:
+        errors.append("SDK patch is not pinned to the vendored path")
     for member in string_list(workspace_section, "members"):
         if fnmatch.fnmatch("vendor/soroban-env-host", os.path.normpath(member)):
             errors.append("native host is included as a contract workspace member")
@@ -239,7 +251,7 @@ def verify_local(root: Path, manifest: dict) -> list[str]:
     return errors
 
 
-def extract_archive(archive_path: Path, destination: Path) -> Path:
+def extract_archive(archive_path: Path, destination: Path, archive_directory: str = ARCHIVE_DIRECTORY) -> Path:
     """Reject links, special files, duplicate names and escapes before writing anything."""
     with tarfile.open(archive_path, "r:gz") as archive:
         members = []
@@ -247,7 +259,7 @@ def extract_archive(archive_path: Path, destination: Path) -> Path:
         total = 0
         for member in archive:
             name = member.name.rstrip("/")
-            if (not safe_relative(name) or not (name == ARCHIVE_DIRECTORY or name.startswith(ARCHIVE_DIRECTORY + "/"))
+            if (not safe_relative(name) or not (name == archive_directory or name.startswith(archive_directory + "/"))
                     or not (member.isfile() or member.isdir()) or name in names):
                 raise ValueError("crate archive contains an unsafe or duplicate path")
             names.add(name)
@@ -266,7 +278,15 @@ def extract_archive(archive_path: Path, destination: Path) -> Path:
                     raise ValueError("crate archive member is unreadable")
                 with stream, target.open("wb") as output:
                     output.write(stream.read())
-    return destination / ARCHIVE_DIRECTORY
+    return destination / archive_directory
+
+
+def apply_reviewed_patch(archive_root: Path, patch: Path) -> bool:
+    env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+    env.update(GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_SYSTEM="/dev/null", GIT_CONFIG_NOSYSTEM="1")
+    result = subprocess.run(["git", "apply", "--unidiff-zero", str(patch)], cwd=archive_root,
+                            env=env, capture_output=True, text=True)
+    return result.returncode == 0
 
 
 def compare_archive(archive_root: Path, manifest: dict, root: Path = ROOT) -> list[str]:
@@ -287,11 +307,7 @@ def compare_archive(archive_root: Path, manifest: dict, root: Path = ROOT) -> li
             errors.append(f"reviewed added path already exists upstream: {path}")
     if errors:
         return errors
-    env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
-    env.update(GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_SYSTEM="/dev/null", GIT_CONFIG_NOSYSTEM="1")
-    result = subprocess.run(["git", "apply", "--unidiff-zero", str(patch)], cwd=archive_root,
-                            env=env, capture_output=True, text=True)
-    if result.returncode != 0:
+    if not apply_reviewed_patch(archive_root, patch):
         return ["reviewed patch does not apply to the pinned archive"]
     for path, digest in (manifest["source_only_sha256"] | manifest["added_sha256"]).items():
         source = host / path
@@ -335,10 +351,46 @@ def verify(manifest: dict, *, root: Path = ROOT, offline: bool = False, archive_
         return compare_archive(archive_root, manifest, root)
 
 
+def verify_sdk(*, root: Path = ROOT, offline: bool = False, archive_path: Path | None = None) -> list[str]:
+    vendor = root / "soroban/vendor"
+    sdk = vendor / "soroban-sdk"
+    patch = vendor / "soroban-sdk-dalek.patch"
+    if any(path.is_symlink() for path in (root, root / "soroban", vendor, sdk)):
+        return ["symlinked SDK provenance directory"]
+    if not regular_file(patch) or sha256(patch) != SDK_PATCH_SHA256:
+        return ["SDK patch checksum mismatch"]
+    actual, errors = file_digests(sdk)
+    if tree_digest(actual) != SDK_TREE_SHA256 or actual.get("LICENSE") != SDK_LICENSE_SHA256:
+        errors.append("SDK source digest mismatch")
+    if errors or (offline and archive_path is None):
+        return errors
+    with tempfile.TemporaryDirectory(prefix="hyperion-sdk-") as temporary:
+        directory = Path(temporary)
+        if archive_path is None:
+            archive_path = directory / "sdk.crate"
+            with urllib.request.urlopen(SDK_ARCHIVE_URL, timeout=30) as response:
+                data = response.read(MAX_ARCHIVE_BYTES + 1)
+            if len(data) > MAX_ARCHIVE_BYTES:
+                return ["SDK archive exceeds download limit"]
+            archive_path.write_bytes(data)
+        if (not regular_file(archive_path) or archive_path.stat().st_size > MAX_ARCHIVE_BYTES
+                or sha256(archive_path) != SDK_ARCHIVE_SHA256):
+            return ["SDK archive checksum mismatch"]
+        source = extract_archive(archive_path, directory / "extract", SDK_ARCHIVE_DIRECTORY)
+        if not apply_reviewed_patch(source, patch):
+            return ["reviewed SDK patch does not apply to the pinned archive"]
+        for name in SDK_OMISSIONS:
+            (source / name).unlink()
+        (source / "LICENSE").write_bytes((sdk / "LICENSE").read_bytes())
+        expected, errors = file_digests(source)
+        return errors + compare_digests(actual, expected)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--offline", action="store_true", help="verify actual local bytes and boundaries without downloading")
     parser.add_argument("--archive", type=Path, help="use an already downloaded, checksum-verified crate instead of the network")
+    parser.add_argument("--sdk-archive", type=Path, help="use a checksum-verified local SDK archive")
     args = parser.parse_args()
     try:
         manifest_path = ROOT / "soroban/vendor/provenance.json"
@@ -348,6 +400,8 @@ def main() -> int:
             raise ValueError("non-regular provenance manifest")
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
         errors = verify(manifest, root=ROOT, offline=args.offline, archive_path=args.archive)
+        if not errors:
+            errors = verify_sdk(root=ROOT, offline=args.offline, archive_path=args.sdk_archive)
     except (OSError, ValueError, tarfile.TarError) as error:
         errors = [f"provenance input cannot be verified: {type(error).__name__}"]
     if errors:

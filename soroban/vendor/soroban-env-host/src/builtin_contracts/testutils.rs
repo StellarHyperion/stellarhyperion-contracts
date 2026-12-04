@@ -5,7 +5,7 @@ use std::rc::Rc;
 use crate::host_object::MuxedScAddress;
 use crate::{Host, LedgerInfo};
 use ed25519_dalek::{Signer, SigningKey};
-use rand::Rng;
+use rand::{CryptoRng, Rng, RngCore};
 use soroban_env_common::xdr::{
     AccountEntry, AccountEntryExt, AccountEntryExtensionV1, AccountEntryExtensionV1Ext,
     AccountEntryExtensionV2, AccountEntryExtensionV2Ext, AccountId, ContractId, Hash,
@@ -25,8 +25,14 @@ pub(crate) use crate::builtin_contracts::base_types::Vec as ContractTypeVec;
 use super::account_contract::AccountEd25519Signature;
 use super::base_types::{Address, MuxedAddress};
 
+pub(crate) fn signing_key_from_rng(rng: &mut (impl CryptoRng + RngCore)) -> SigningKey {
+    let mut seed = [0; ed25519_dalek::SECRET_KEY_LENGTH];
+    rng.fill_bytes(&mut seed);
+    SigningKey::from_bytes(&seed)
+}
+
 pub(crate) fn generate_signing_key(host: &Host) -> SigningKey {
-    host.with_test_prng(|chacha| Ok(SigningKey::generate(chacha)))
+    host.with_test_prng(|chacha| Ok(signing_key_from_rng(chacha)))
         .unwrap()
 }
 

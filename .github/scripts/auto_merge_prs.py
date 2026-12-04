@@ -18,11 +18,15 @@ import urllib.parse
 
 from check_pr_description import DEPENDENCY_BOTS, validate_description, visible_markdown
 from enforce_pr_assignments import Enforcement, GitHub, text_references
+from pr_safety import CONTEXT as SAFETY_CONTEXT, STATUS_AUTHOR, compare as safety_compare, findings as safety_findings
 
-CI_PATH = ".github/workflows/ci.yml"
+CI_PATH = ".github/workflows/dev-ci.yml"
+MAIN_CI_PATH = ".github/workflows/ci.yml"
+CI_GATE = "dev gate"
 BOT_LOGIN = "github-actions[bot]"
 MARKER = "<!-- hyperion-auto-merge:v1 -->"
 SHA = re.compile(r"[0-9a-f]{40}")
+DETAILS_TAG = re.compile(r"</?details\b[^>]*>", re.IGNORECASE)
 ISSUE_TARGET = (r"(?:https://github\.com/[\w.-]+/[\w.-]+/issues/[1-9]\d*"
                 r"|[\w.-]+/[\w.-]+#[1-9]\d*|#[1-9]\d*)\b")
 CLOSING_REFERENCE = re.compile(
@@ -81,6 +85,26 @@ def completion_references(body, repository):
     return refs
 
 
+def dependency_issue_text(body):
+    """Ignore generated release notes, not maintainer text or GitHub's linked issues."""
+    visible = []
+    depth = start = 0
+    for tag in DETAILS_TAG.finditer(body):
+        if tag.group().startswith("</"):
+            if depth == 0:
+                continue
+            depth -= 1
+        else:
+            if depth == 0:
+                visible.append(body[start:tag.start()])
+            depth += 1
+        if depth == 0:
+            start = tag.end()
+    if depth == 0:
+        visible.append(body[start:])
+    return "\n".join(visible)
+
+
 class AutoMerge:
     def __init__(self, github, policy, default_branch):
         self.github, self.policy, self.default_branch = github, policy, default_branch
@@ -108,7 +132,7 @@ class AutoMerge:
 
     def current_ci(self, pr):
         runs = [run for run in self.items(
-            f"actions/workflows/ci.yml/runs?event=pull_request&head_sha={pr['head']['sha']}",
+            f"actions/workflows/dev-ci.yml/runs?event=pull_request&head_sha={pr['head']['sha']}",
             "workflow_runs") if run_matches(pr, run, self.github.repository)]
         if not runs:
             return None, ["CI has not registered for this revision. Wait for CI; authorized fork CI is started by Automatic PR CI."]
@@ -128,17 +152,21 @@ class AutoMerge:
             if job.get("status") != "completed" or job.get("conclusion") != "success":
                 reasons.append(f"CI job {job.get('name', 'unknown')} is {job.get('conclusion') or job.get('status', 'pending')}. Fix it or wait for completion. {url}")
         if run.get("status") != "completed" or run.get("conclusion") != "success":
-            reasons.append(f"The newest CI attempt is {run.get('conclusion') or run.get('status', 'pending')}. All tests and security checks must succeed. {url}")
-        gates = [job for job in jobs if job.get("name") == "gate"]
+            reasons.append(f"The newest CI attempt is {run.get('conclusion') or run.get('status', 'pending')}. All required development checks must succeed. {url}")
+        gates = [job for job in jobs if job.get("name") == CI_GATE]
         if len(gates) != 1 or gates[0].get("conclusion") != "success":
-            reasons.append(f"The current CI attempt must contain a successful gate job. {url}")
+            reasons.append(f"The current CI attempt must contain a successful dev gate job. {url}")
         if any(job.get("head_sha") != pr["head"]["sha"] for job in jobs):
             raise ValueError("CI jobs do not match the current revision")
         return (run["id"], attempt), reasons
 
     def issues(self, pr):
+        body = pr.get("body") or ""
+        user = pr["user"]
+        if user["type"] == "Bot" and user["login"].lower() in DEPENDENCY_BOTS:
+            body = dependency_issue_text(body)
         refs = text_references(pr.get("title"), self.github.repository)
-        refs |= text_references(pr.get("body"), self.github.repository)
+        refs |= text_references(body, self.github.repository)
         refs |= self.github.linked_issues(pr["number"])
         issues = []
         for repo, number in sorted(refs):
@@ -210,6 +238,11 @@ class AutoMerge:
                     or type(attempt) is not int or attempt <= 0):
                 unidentified.append(check)
                 continue
+            # Full main promotion results are advisory for dev integration. Only
+            # this provenance-verified workflow path is excluded; failed dev CI
+            # and all other workflows or external checks remain blocking.
+            if self.default_branch == "dev" and run.get("path") == MAIN_CI_PATH:
+                continue
             # A different workflow using the same job name must not hide a failure.
             action_groups.setdefault((app_id, workflow_id), {}).setdefault(run_id, []).append(check)
         result = unidentified + list(selected.values())
@@ -253,8 +286,15 @@ class AutoMerge:
                 if context in seen:
                     continue
                 seen.add(context)
+                if context == SAFETY_CONTEXT:
+                    if (status.get("creator") or {}).get("login") != STATUS_AUTHOR:
+                        reasons.append("The PR safety status must come from GitHub Actions.")
+                    if not (status.get("description") or "").endswith(f" (base {pr['base']['sha']})"):
+                        reasons.append("Wait for the trusted PR safety status for the current dev base.")
                 if status.get("state") != "success":
                     reasons.append(f"Status {context} is {status.get('state', 'pending')}. Fix it or wait for success.")
+            if sha == pr["head"]["sha"] and SAFETY_CONTEXT not in seen:
+                reasons.append("Wait for the trusted PR safety status on the current head.")
         return reasons
 
     def inspect(self, pr):
@@ -290,21 +330,12 @@ class AutoMerge:
             reasons.append("Update your branch with the latest default branch, then let CI run again.")
         if reasons:
             return None, reasons
-        # Require that the tested head includes current main, even if an administrator
+        # Require that the tested head includes current dev, even if an administrator
         # has temporarily disabled GitHub's strict status check setting.
-        compare = self.github.request(self.prefix + f"compare/{pr['base']['sha']}...{pr['head']['sha']}")
+        compare = safety_compare(self.github, pr)
         if compare.get("merge_base_commit", {}).get("sha") != pr["base"]["sha"] or compare.get("status") not in {"ahead", "identical"}:
             reasons.append("Update your branch with the latest default branch, then let CI run again.")
-        files = list(self.github.pages(self.prefix + f"pulls/{pr['number']}/files"))
-        if len(files) != pr.get("changed_files"):
-            raise ValueError("GitHub did not return the complete changed-file list")
-        # A contributor must not replace the very workflows/scripts producing green
-        # checks. Control-plane changes are a maintainer task, not automatic merges.
-        protected = [name for item in files for name in [item["filename"], item.get("previous_filename", "")]
-                     if name.startswith(".github/") or name in {"CODEOWNERS", "docs/CODEOWNERS"}
-                     or name.rsplit("/", 1)[-1].lower() in {"agent.md", "agents.md", ".gitleaksignore"}]
-        if protected:
-            reasons.append("Maintainer merge required for changes to CI, automation, agent instructions, or security policy: " + ", ".join(sorted(set(protected))))
+        reasons.extend("PR safety: " + issue for issue in safety_findings(self.github, pr, compare)[:20])
         reasons.extend(self.conversations(pr))
         reasons.extend(self.checks(pr))
         return (state(pr), issues, ci), reasons
@@ -491,7 +522,8 @@ def main():
             result = bot.process(number, dry_run)
         except Exception as error:
             errors += 1
-            result = f"ERROR: {type(error).__name__}; merge or issue completion requires a retry"
+            detail = f"GitHub API HTTP {error.code}" if isinstance(error, urllib.error.HTTPError) else type(error).__name__
+            result = f"ERROR: {detail}; merge or issue completion requires a retry"
             try:
                 bot.comment(number, ["GitHub API or policy verification failed. The bot will retry; a maintainer should inspect the Automatic PR merge workflow if this persists."], dry_run)
             except Exception:
