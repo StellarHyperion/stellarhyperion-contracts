@@ -130,9 +130,14 @@ pub fn apply_fee(amount: i128, fee_bps: u32) -> Result<FeeSplit, HyperionError> 
     if fee_bps > MAX_FEE_BPS {
         return Err(HyperionError::FeeTooHigh);
     }
-    let product =
-        crate::numeric::multiply_small(amount, fee_bps).ok_or(HyperionError::DecimalOverflow)?;
-    let fee = crate::numeric::divide_small(product, BPS_DENOMINATOR as u32);
+    let denominator = BPS_DENOMINATOR as u32;
+    let quotient = crate::numeric::divide_small(amount, denominator);
+    let whole = crate::numeric::multiply_small(quotient, denominator)
+        .ok_or(HyperionError::DecimalOverflow)?;
+    let remainder = (amount - whole) as u32;
+    let whole_fee =
+        crate::numeric::multiply_small(quotient, fee_bps).ok_or(HyperionError::DecimalOverflow)?;
+    let fee = whole_fee + i128::from(remainder * fee_bps / denominator);
     let net = amount - fee;
     if net <= 0 {
         return Err(HyperionError::InvalidAmount);
@@ -365,6 +370,13 @@ mod tests {
         assert_eq!(fee, 1_000_000);
         assert_eq!(net, 999_000_000);
         assert_eq!(net + fee, 1_000_000_000);
+    }
+
+    #[test]
+    fn maximum_amount_has_a_representable_rounded_fee() {
+        let FeeSplit { net, fee } = apply_fee(i128::MAX, MAX_FEE_BPS).unwrap();
+        assert_eq!(fee, i128::MAX / 100);
+        assert_eq!(net + fee, i128::MAX);
     }
 
     #[test]
