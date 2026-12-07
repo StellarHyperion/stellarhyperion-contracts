@@ -33,7 +33,7 @@ jobs:
     steps:
       - name: Restrict safety verification network access
         if: github.event_name == 'pull_request'
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab
         with:
           egress-policy: block
           disable-sudo-and-containers: true
@@ -110,7 +110,7 @@ jobs:
         run: test "$TARGET_REF" = dev || test "$TARGET_REF" = refs/heads/dev
 
       - name: Restrict check network access
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab
         with:
           egress-policy: block
           disable-sudo-and-containers: true
@@ -130,7 +130,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Node.js 22
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: 22.22.1
 
@@ -147,7 +147,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Restrict formatter network access
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab
         with:
           egress-policy: block
           disable-sudo-and-containers: true
@@ -192,7 +192,7 @@ jobs:
       STELLAR_CLI_SHA256: c1680deee94301d33ada7a17f98411e642a4248c727afbd2e43050d345746462
     steps:
       - name: Restrict build network access
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab
         with:
           egress-policy: block
           disable-sudo-and-containers: true
