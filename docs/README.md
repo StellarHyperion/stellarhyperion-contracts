@@ -17,6 +17,8 @@ divergence.
 
 `EMERGENCY_GOVERNANCE_HANDOFF.md` is a status template for emergency governance handoffs: public configuration, active pauses, pending actions, and how to read fallback state without implying that new authority has already taken effect.
 
+`ROUTE_RETIREMENT_CHECKLIST.md` lists the read-only captures of final router and adapter policy, pending action and provider receipts, and outstanding claim references required before retiring a Soroban route, and records the recovery guarantees that must stay unchanged.
+
 `HOSTILE_FIXTURES.md` documents the test-only hostile Soroban token and rail-receiver fixtures, what each mode does at the router's real boundaries, and the rollback invariants the suite asserts.
 
 `EVM_LOCAL_STATE_RUNBOOK.md` documents repeatable Anvil local-state snapshot and reset workflows for `HyperionRouter` and its Foundry deployment scripts, what resetting destroys, and which fixture outputs are safe to share.
