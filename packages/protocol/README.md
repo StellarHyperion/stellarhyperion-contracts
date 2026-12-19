@@ -37,7 +37,10 @@ against itself.
 
 Explorer URL helpers use the supplied chain's explorer and family metadata directly. They can
 format a known chain fixture even when that chain is not enabled in the runtime registry; this
-does not add it to supported chain lists or routing capabilities.
+does not add it to supported chain lists or routing capabilities. `explorerAvailabilityFor(key)`
+returns transaction and account deep-link availability for a known registry key, or `null` for an
+unknown key. `explorerLinkAvailability(metadata)` provides the same check for partial explorer
+metadata; neither helper contacts an explorer service.
 
 ```ts
 import { parseStellarAddress, planQuotes, formatUnits } from "@hyperion/protocol";

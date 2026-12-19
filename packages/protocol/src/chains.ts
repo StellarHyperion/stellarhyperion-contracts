@@ -73,6 +73,27 @@ export interface ExplorerLinks {
   readonly contractPath: string | null;
 }
 
+/** Whether a chain's explorer can link directly to transactions and accounts. */
+export interface ExplorerAvailability {
+  readonly transaction: boolean;
+  readonly account: boolean;
+}
+
+/**
+ * Report available deep links from explorer metadata without contacting an explorer service.
+ *
+ * A missing or empty path means that link type is unavailable. This accepts partial metadata so
+ * consumers can use the same check while reading older or incomplete registry snapshots.
+ */
+export function explorerLinkAvailability(
+  explorer: Partial<Pick<ExplorerLinks, "txPath" | "addressPath">> | null | undefined,
+): ExplorerAvailability {
+  return {
+    transaction: typeof explorer?.txPath === "string" && explorer.txPath.length > 0,
+    account: typeof explorer?.addressPath === "string" && explorer.addressPath.length > 0,
+  };
+}
+
 export interface StellarChain extends ChainBase {
   readonly family: "stellar";
   /** Signed into every transaction, and the reason a testnet signature is useless on mainnet. */
@@ -502,6 +523,12 @@ export function chainByKey(value: string): Chain | null {
   // Strict on purpose. Legacy spellings do not resolve here; `resolveChainKey` is the opt-in
   // lookup that reports the canonical key and a deprecation hint for them.
   return isChainKey(value) ? CHAINS[value] : null;
+}
+
+/** Availability metadata for a known chain, or null when the strict key lookup is unknown. */
+export function explorerAvailabilityFor(value: string): ExplorerAvailability | null {
+  const entry = chainByKey(value);
+  return entry === null ? null : explorerLinkAvailability(entry.explorer);
 }
 
 export function isStellarChain(value: Chain): value is StellarChain {

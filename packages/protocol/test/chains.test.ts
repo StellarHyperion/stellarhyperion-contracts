@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   CCTP_DOMAIN_NAMES,
   CHAINS,
@@ -18,6 +18,8 @@ import {
   chainsFor,
   compareChainRegistries,
   evmChainsFor,
+  explorerAvailabilityFor,
+  explorerLinkAvailability,
   finalitySeconds,
   formatRegistryDiffReport,
   isChainKey,
@@ -311,6 +313,45 @@ describe("Arc, which is the odd one out", () => {
 });
 
 describe("explorer links", () => {
+  it("reports transaction and account deep-link availability for every known chain", () => {
+    for (const key of CHAIN_KEYS) {
+      expect(explorerAvailabilityFor(key)).toEqual({ transaction: true, account: true });
+    }
+  });
+
+  it("reports missing deep-link paths as unavailable", () => {
+    expect(explorerLinkAvailability({ txPath: "/tx/{value}" })).toEqual({
+      transaction: true,
+      account: false,
+    });
+    expect(explorerLinkAvailability({ addressPath: "/address/{value}" })).toEqual({
+      transaction: false,
+      account: true,
+    });
+    expect(explorerLinkAvailability({ txPath: "", addressPath: "" })).toEqual({
+      transaction: false,
+      account: false,
+    });
+    expect(explorerLinkAvailability(undefined)).toEqual({
+      transaction: false,
+      account: false,
+    });
+  });
+
+  it("preserves strict unknown-chain lookup without contacting an explorer service", () => {
+    const fetchSpy = vi.fn(() => {
+      throw new Error("explorer service must never be requested");
+    });
+    vi.stubGlobal("fetch", fetchSpy);
+
+    try {
+      expect(explorerAvailabilityFor("solana")).toBeNull();
+      expect(fetchSpy).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("builds a transaction url for both families", () => {
     expect(txUrl(chain("base"), "0xabc")).toContain("0xabc");
     expect(txUrl(chain("stellar"), "abc123")).toContain("abc123");
