@@ -648,6 +648,14 @@ alongside the change. A breaking change needs a new schema version and a coordin
 across the contracts and the SDK. The active deployment is still Stellar Testnet outbound ITS/CCTP,
 and EVM and other rail schemas stay reference data until those rails are independently validated.
 
+## Environment-aware chain lookup migration
+
+Chain selection uses canonical keys and the network mode, never registry insertion order, display
+labels or legacy spellings. [`docs/SDK_CHAIN_LOOKUP_MIGRATION.md`](../../docs/SDK_CHAIN_LOOKUP_MIGRATION.md)
+covers canonical chain IDs, `resolveChainKey` aliases and deprecation hints, disabled entries,
+display-label collisions and identifier-not-found handling. Its TypeScript examples are compiled
+and exercised by `test/chain-lookup-migration.test.ts`.
+
 ## Chain registry diff
 
 `compareChainRegistries(before, after)` reports changes to a chain's labels (`name` and

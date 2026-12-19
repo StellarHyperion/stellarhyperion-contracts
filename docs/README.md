@@ -50,6 +50,9 @@ divergence.
   separates unsettled claims from unexplained router and adapter balances, reports missing
   liability history or unreadable balances as unknown, and cannot move funds. See
   `claim-operations.md`.
+- `SDK_CHAIN_LOOKUP_MIGRATION.md` is the migration guide for environment-aware chain lookup. It
+  covers canonical chain keys, legacy aliases, disabled entries, display-label collisions and
+  identifier-not-found behavior, with compile-checked examples.
 - Inbound routers reject zero and provider amounts outside the router's supported `i128`/`uint128`
   representable range before custody changes. The exact upper bounds retain normal payout and claim
   behavior. Active deployment remains Stellar Testnet outbound ITS/CCTP; EVM and other rail paths
