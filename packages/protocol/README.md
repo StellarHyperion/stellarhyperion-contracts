@@ -668,6 +668,32 @@ deployment records separately, so a label edit never reads as a trust change and
 change never hides among label edits. Routing facts such as rpc endpoints, chain ids and
 CCTP domains are left out for the same reason.
 
+## Byte ownership and mutation
+
+The byte helpers do not mutate their `Uint8Array` inputs. Helpers that return a `Uint8Array`
+(`fromHex`, `concatBytes`, `bigIntToBytes`, `asciiToBytes` and `slice`) allocate a fresh buffer:
+callers may change that result without changing the source arrays, and later changes to the inputs
+do not change the result. The corresponding successful `try*` wrappers return the same fresh result.
+Length, comparison and decoding helpers return numbers, booleans, `bigint` or strings instead of
+byte-array views.
+
+`subarray` is different: it returns a view into the same backing storage, so writes through either
+view are visible through the other. This includes views that start at a nonzero byte offset:
+
+```ts
+const frame = new Uint8Array([0xaa, 0x10, 0x20, 0xbb]);
+const payloadView = frame.subarray(1, 3); // Shares frame's bytes at offset 1.
+payloadView[0] = 0xff; // frame[1] is now 0xff too.
+
+const payloadCopy = slice(frame, 1, 3); // Independent, bounds-checked copy.
+payloadCopy[0] = 0x00; // frame[1] remains 0xff.
+```
+
+These are ordinary protocol-byte and public wire-encoding utilities, not secret-handling
+primitives. In particular, `equalBytes` is not constant-time, and the helpers do not promise to
+erase buffers or intermediate values from memory. Do not use them to protect, compare in constant
+time, or securely erase secret material.
+
 ## Typed byte conversion results
 
 The byte helpers keep throwing on invalid input. Every failure is a `ByteConversionError`,

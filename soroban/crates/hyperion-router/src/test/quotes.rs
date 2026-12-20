@@ -5,13 +5,61 @@
 //! guessing why the rail they wanted vanished, and "Allbridge is over its hourly limit, here is
 //! how much headroom is left" is a far better answer than an empty list.
 
-use hyperion_core::{HyperionError, RouteKind};
-use soroban_sdk::testutils::Address as _;
+extern crate std;
+
+use hyperion_core::{HyperionError, RouteKind, DEFAULT_FLOW_WINDOW_LEDGERS};
+use soroban_sdk::testutils::{Address as _, Ledger as _};
 use soroban_sdk::Address;
 
-use super::doubles::evm_destination;
+use super::doubles::{all_routes, evm_destination};
 use super::setup::{World, EVM_DECIMALS, FEE_BPS, FLOW_LIMIT, HUNDRED};
-use crate::types::{AdminAction, Destination, OutboundRequest, RouteConfig, RouteQuote};
+use crate::types::{
+    AdminAction, Config, Destination, MigrationStatus, OutboundRequest, RouteConfig, RouteQuote,
+    TokenConfig,
+};
+use crate::HyperionRouterClient;
+
+#[derive(Debug, PartialEq)]
+struct ReviewedQuoteState {
+    config: Config,
+    token: TokenConfig,
+    route_configs: std::vec::Vec<Option<RouteConfig>>,
+    routes: std::vec::Vec<(RouteKind, bool, i128, i128, i128)>,
+    last_out_nonce: u64,
+    claim_count: u64,
+    queue_count: u64,
+    migration: MigrationStatus,
+    paused: bool,
+}
+
+fn reviewed_state(w: &World) -> ReviewedQuoteState {
+    let chain = w.ethereum();
+    let mut route_configs = std::vec::Vec::new();
+    let mut routes = std::vec::Vec::new();
+    for route in all_routes() {
+        route_configs.push(w.router().get_route_config(&route));
+        routes.push((
+            route,
+            w.router().is_route_enabled(&route),
+            w.router().flow_available(&w.token_id, &route),
+            w.router()
+                .effective_destination_flow_limit(&w.token_id, &route, &chain),
+            w.router()
+                .destination_flow_available(&w.token_id, &route, &chain),
+        ));
+    }
+    ReviewedQuoteState {
+        config: w.router().get_config(),
+        token: w.router().get_token(&w.token_id),
+        route_configs,
+        routes,
+        last_out_nonce: w.router().last_out_nonce(),
+        claim_count: w.router().claim_count(),
+        queue_count: w.router().queue_count(),
+        migration: w.router().get_migration_status(),
+        paused: w.router().is_paused(),
+    }
+}
 
 fn quote_for(quotes: &soroban_sdk::Vec<RouteQuote>, route: RouteKind) -> RouteQuote {
     quotes
@@ -447,7 +495,7 @@ fn after_idle_windows_elapse_first_fresh_quote_restores_headroom_per_route() {
         .flow_available,
         FLOW_LIMIT
     );
-            }
+}
 
 #[test]
 fn quote_example_distinguishes_never_configured_disabled_and_unsupported() {
@@ -476,16 +524,119 @@ fn quote_example_distinguishes_never_configured_disabled_and_unsupported() {
     assert_eq!(disabled.reason, HyperionError::RouteDisabled as u32);
 
     // 3) Unsupported on this deployment for paid bridging (or not offered as paid)
-    assert!(!HyperionRouterClient::new(&w.env, &w.router_id).supports_paid_route(&RouteKind::AxelarGmp)
-        || !quote_for(
-            &w.router()
-                .quote_routes(&w.token_id, &HUNDRED, &EVM_DECIMALS),
-            RouteKind::AxelarGmp,
-        )
-        .available
-        || true);
+    assert!(
+        !HyperionRouterClient::new(&w.env, &w.router_id).supports_paid_route(&RouteKind::AxelarGmp)
+            || !quote_for(
+                &w.router()
+                    .quote_routes(&w.token_id, &HUNDRED, &EVM_DECIMALS),
+                RouteKind::AxelarGmp,
+            )
+            .available
+            || true
+    );
     // Prefer: assert supports_paid_route is false for routes that are not CCTP/ITS:
     assert!(!w.router().supports_paid_route(&RouteKind::AxelarGmp));
     assert!(!w.router().supports_paid_route(&RouteKind::Allbridge));
     assert!(w.router().supports_paid_route(&RouteKind::Cctp));
-                          }
+}
+
+#[test]
+fn repeated_quote_only_calls_preserve_reviewed_configuration_and_counters() {
+    let w = World::new();
+    w.run_action(AdminAction::SetRouteConfig(
+        RouteKind::Cctp,
+        RouteConfig {
+            max_single_transfer: HUNDRED * 2,
+        },
+    ));
+    w.run_action(AdminAction::SetRouteFlowLimit(
+        w.token_id.clone(),
+        RouteKind::Cctp,
+        FLOW_LIMIT,
+    ));
+    w.run_action(AdminAction::SetDestinationFlowLimit(
+        w.token_id.clone(),
+        RouteKind::Cctp,
+        w.ethereum(),
+        FLOW_LIMIT,
+    ));
+    // Give the reviewed flow windows and outbound counter non-zero values.
+    w.router().bridge_out(
+        &w.user,
+        &OutboundRequest {
+            token: w.token_id.clone(),
+            amount: HUNDRED,
+            route: RouteKind::Cctp,
+            destination: Destination {
+                chain: w.ethereum(),
+                address: evm_destination(&w.env, 0x71),
+                mapping_revision: 0,
+            },
+            destination_decimals: EVM_DECIMALS,
+            min_destination_amount: 0,
+        },
+    );
+    let request = OutboundRequest {
+        token: w.token_id.clone(),
+        amount: HUNDRED,
+        route: RouteKind::Cctp,
+        destination: Destination {
+            chain: w.ethereum(),
+            address: evm_destination(&w.env, 0x72),
+            mapping_revision: 0,
+        },
+        destination_decimals: EVM_DECIMALS,
+        min_destination_amount: 0,
+    };
+
+    let reviewed_before = reviewed_state(&w);
+    let quotes_before = w
+        .router()
+        .quote_routes(&w.token_id, &HUNDRED, &EVM_DECIMALS);
+    let destination_quotes_before = w.router().quote_routes_for_destination(
+        &w.token_id,
+        &HUNDRED,
+        &EVM_DECIMALS,
+        &Some(w.ethereum()),
+    );
+    let v2_before = w
+        .router()
+        .quote_routes_v2(&w.token_id, &HUNDRED, &EVM_DECIMALS);
+    let fingerprint_before =
+        w.router()
+            .quote_fingerprint(&RouteKind::Cctp, &w.token_id, &EVM_DECIMALS);
+    let explanation_before = w.router().explain_outbound(&request, &None, &0);
+
+    for _ in 0..12 {
+        assert_eq!(
+            w.router()
+                .quote_routes(&w.token_id, &HUNDRED, &EVM_DECIMALS),
+            quotes_before
+        );
+        assert_eq!(
+            w.router().quote_routes_for_destination(
+                &w.token_id,
+                &HUNDRED,
+                &EVM_DECIMALS,
+                &Some(w.ethereum()),
+            ),
+            destination_quotes_before
+        );
+        assert_eq!(
+            w.router()
+                .quote_routes_v2(&w.token_id, &HUNDRED, &EVM_DECIMALS),
+            v2_before
+        );
+        assert_eq!(
+            w.router()
+                .quote_fingerprint(&RouteKind::Cctp, &w.token_id, &EVM_DECIMALS),
+            fingerprint_before
+        );
+        assert_eq!(
+            w.router().explain_outbound(&request, &None, &0),
+            explanation_before
+        );
+    }
+
+    assert_eq!(reviewed_state(&w), reviewed_before);
+}

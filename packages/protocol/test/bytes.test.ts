@@ -46,6 +46,14 @@ describe("hex", () => {
     const all = new Uint8Array(256);
     for (let i = 0; i < 256; i += 1) all[i] = i;
     expect(fromHex(toHex(all))).toEqual(all);
+    expect(fromHex(toHex(all).replace(/^0x/, "0X"))).toEqual(all);
+  });
+
+  it("encodes every single byte with a lowercase prefix and two lowercase digits", () => {
+    for (let value = 0; value < 256; value += 1) {
+      const expected = `0x${value.toString(16).padStart(2, "0")}`;
+      expect(toHex(new Uint8Array([value]))).toBe(expected);
+    }
   });
 
   it("pads a single digit byte", () => {

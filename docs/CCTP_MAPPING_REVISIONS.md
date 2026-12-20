@@ -7,6 +7,19 @@ revision-bearing Hyperion hooks are checked before the transmitter can mint. Amo
 integer base units throughout. A mapping update never rescales an amount; revision-bound requests
 and messages from an older revision are rejected rather than reinterpreted.
 
+## Identical update rule
+
+Repeating an identical mapping (same domain, burn token, local token and decimal pair) at the
+current or an older revision is refused with `StaleMapping`. It is a no-op on stored state and
+emitted metadata: the mapping revision stays unchanged and no new `AssetMapped` event is emitted.
+
+A higher revision is accepted only through the normal admin update path. It advances the stored
+revision and emits `AssetMapped` with all of its metadata even when the other fields match, which
+keeps a deliberate revalidation distinguishable from the previous revision. A genuine field change
+is distinguishable in both `mapping_for` and the emitted `AssetMapped` metadata, and older
+revision-bound dispatch requests or hooks are rejected rather than reinterpreted. The regression
+test is `soroban/crates/hyperion-adapter-cctp/src/test/mapping_revision_noop.rs`.
+
 ## Wire compatibility
 
 Hyperion CCTP hook version 2 carries a nonzero `u32` mapping revision before the existing tagged

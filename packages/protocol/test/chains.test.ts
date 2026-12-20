@@ -26,6 +26,7 @@ import {
   resolveChainKey,
   stellarChainFor,
   txUrl,
+  type ChainRegistrySnapshot,
 } from "../src/chains.js";
 import { C_ADDR, G_ADDR } from "./fixtures.js";
 
@@ -52,6 +53,19 @@ const DISABLED_STELLAR_FUTURENET_FIXTURE = {
     contractPath: "/contract/{value}",
   },
 } as const;
+
+/** A complete registry fixture with entries inserted in a deliberately shuffled order. */
+const SHUFFLED_REGISTRY_FIXTURE: ChainRegistrySnapshot = {
+  sepolia: CHAINS.sepolia,
+  stellar: CHAINS.stellar,
+  "arc-testnet": CHAINS["arc-testnet"],
+  base: CHAINS.base,
+  local: CHAINS.local,
+  "stellar-testnet": CHAINS["stellar-testnet"],
+  arc: CHAINS.arc,
+  ethereum: CHAINS.ethereum,
+  "base-sepolia": CHAINS["base-sepolia"],
+};
 
 /** Narrow to an EVM chain, so a test can read a field only that family has. */
 function evm(key: Parameters<typeof chain>[0]) {
@@ -452,6 +466,59 @@ describe("finality", () => {
 });
 
 describe("registry diff", () => {
+  it("compares canonical entries after an explicit sort instead of insertion order", () => {
+    const fixtureKeys = Object.keys(SHUFFLED_REGISTRY_FIXTURE);
+    const sortedFixtureKeys = [...fixtureKeys].sort();
+    // The fixture is not in canonical order, so a passing comparison cannot rely on insertion.
+    expect(fixtureKeys).not.toEqual(sortedFixtureKeys);
+    expect(sortedFixtureKeys).toEqual([...CHAIN_KEYS].sort());
+
+    const report = compareChainRegistries(SHUFFLED_REGISTRY_FIXTURE, CHAINS);
+    expect(report).toEqual({ total: 0, changes: [], groups: [] });
+  });
+
+  it("still reports meaningful differences from a shuffled registry fixture", () => {
+    const changed = {
+      ...SHUFFLED_REGISTRY_FIXTURE,
+      base: { ...evm("base"), shortName: "Base Fixture" },
+      sepolia: { ...evm("sepolia"), axelarName: null },
+    };
+    const report = compareChainRegistries(SHUFFLED_REGISTRY_FIXTURE, changed);
+
+    expect(report.total).toBe(2);
+    expect(report.changes).toEqual([
+      {
+        environment: "mainnet",
+        category: "label",
+        field: "shortName",
+        chain: "base",
+        change: "changed",
+        before: "Base",
+        after: "Base Fixture",
+      },
+      {
+        environment: "testnet",
+        category: "alias",
+        field: "axelarName",
+        chain: "sepolia",
+        change: "removed",
+        before: "ethereum-sepolia",
+        after: null,
+      },
+    ]);
+    expect(formatRegistryDiffReport(report)).toContain('base: "Base" -> "Base Fixture"');
+    expect(formatRegistryDiffReport(report)).toContain('sepolia: "ethereum-sepolia" -> absent');
+
+    const explorerChange = {
+      ...SHUFFLED_REGISTRY_FIXTURE,
+      arc: {
+        ...evm("arc"),
+        explorer: { ...CHAINS.arc.explorer, baseUrl: "https://arc.example.invalid" },
+      },
+    };
+    expect(compareChainRegistries(SHUFFLED_REGISTRY_FIXTURE, explorerChange).total).toBe(1);
+  });
+
   it("reports no changes for the registry against itself", () => {
     const report = compareChainRegistries(CHAINS, CHAINS);
     expect(report).toEqual({ total: 0, changes: [], groups: [] });

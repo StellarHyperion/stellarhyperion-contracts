@@ -699,6 +699,7 @@ export function readLiveFromCli(
     config,
     tokens,
     routes,
+    queueCount: count,
     queue,
     ledgerTimestamp,
   };

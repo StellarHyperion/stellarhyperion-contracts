@@ -38,7 +38,10 @@ fn similarly_labeled_tokens_keep_separate_liabilities_by_address() {
     let a = w.router().claim_liability(&first);
     let b = w.router().claim_liability(&second);
     assert_eq!((a.token.clone(), a.outstanding), (first.clone(), HUNDRED));
-    assert_eq!((b.token.clone(), b.outstanding), (second.clone(), HUNDRED * 2));
+    assert_eq!(
+        (b.token.clone(), b.outstanding),
+        (second.clone(), HUNDRED * 2)
+    );
     assert_eq!(w.router().get_claim(&first_claim).token, first);
     assert_eq!(w.router().get_claim(&second_claim).token, second);
 

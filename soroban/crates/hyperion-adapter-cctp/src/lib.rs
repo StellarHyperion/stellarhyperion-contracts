@@ -1246,6 +1246,18 @@ impl CctpAdapter {
         }
     }
 
+    /// Read-only summary of this deployment's capabilities. Safe to call on an adapter that was
+    /// never initialized, where it reports nothing available.
+    pub fn deployment_capabilities(env: Env) -> types::DeploymentCapabilities {
+        let configured = storage::config(&env).is_ok();
+        let burn_lane_available = configured && Self::lane_readiness(env).lane_available;
+        types::DeploymentCapabilities {
+            configured,
+            burn_lane_available,
+            message_version: cctp::MESSAGE_VERSION,
+        }
+    }
+
     /// Classify attestation evidence without minting or mutating replay state.
     pub fn prepare_renewal(
         env: Env,

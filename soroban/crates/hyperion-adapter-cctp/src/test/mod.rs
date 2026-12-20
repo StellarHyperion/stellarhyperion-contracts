@@ -26,6 +26,7 @@ mod paid;
 mod setup;
 
 mod maintenance;
+mod mapping_revision_noop;
 
 mod approval;
 

@@ -65,6 +65,22 @@ pub struct RouteConfig {
     pub max_single_transfer: i128,
 }
 
+// A bounded read of one token-route flow policy window.
+//
+// `limit` is the effective limit for the token-route pair, `consumed` is the decayed usage at
+// `ledger`, and `available` is the remaining headroom. Returned in caller-supplied selector
+// order, including duplicate selectors, so callers can align observations with their input.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct PolicyWindowObservation {
+    pub route: RouteKind,
+    pub limit: i128,
+    pub consumed: i128,
+    pub available: i128,
+    pub window_ledgers: u32,
+    pub ledger: u32,
+}
+
 // A transfer the router sent out, kept so the indexer and the app can find it again.
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]

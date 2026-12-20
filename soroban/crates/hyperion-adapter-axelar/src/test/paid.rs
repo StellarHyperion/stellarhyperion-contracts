@@ -1,3 +1,5 @@
+extern crate std;
+
 use super::setup::{net_of, World, HUNDRED};
 use hyperion_core::{HyperionError, RouteKind};
 use hyperion_router::{Destination, OutboundRequest};
@@ -5,6 +7,8 @@ use soroban_sdk::{
     testutils::{MockAuth, MockAuthInvoke},
     IntoVal,
 };
+use std::borrow::ToOwned as _;
+use std::format;
 
 fn request(w: &World) -> OutboundRequest {
     OutboundRequest {

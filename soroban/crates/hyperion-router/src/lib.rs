@@ -34,10 +34,10 @@ pub use timelock::{GRACE_PERIOD, MAX_TIMELOCK_DELAY, MIN_TIMELOCK_DELAY};
 pub use types::{
     ActionAuditStatus, AdminAction, BatchOutboundItem, CancelReason, ClaimHistory, ClaimLiability,
     ClaimProvenance, ClaimSettlementResult, Config, DebitBreakdown, Destination, InboundRecord,
-    MigrationStatus, Origin, OutboundPreconditions, OutboundRequest, PendingClaim, QueuedAction,
-    Recipient, RecipientEligibility, RouteConfig, RouteQuote, RouteQuoteV2, SourceDebit,
-    TokenConfig, TransferRecord, CURRENT_SCHEMA_VERSION, LEGACY_SCHEMA_VERSION,
-    MAX_MAINTENANCE_BATCH, MAX_QUEUED_ACTION_CHAIN_LEN, MAX_REASON_LEN,
+    MigrationStatus, Origin, OutboundPreconditions, OutboundRequest, PendingClaim,
+    PolicyWindowObservation, QueuedAction, Recipient, RecipientEligibility, RouteConfig,
+    RouteQuote, RouteQuoteV2, SourceDebit, TokenConfig, TransferRecord, CURRENT_SCHEMA_VERSION,
+    LEGACY_SCHEMA_VERSION, MAX_MAINTENANCE_BATCH, MAX_QUEUED_ACTION_CHAIN_LEN, MAX_REASON_LEN,
 };
 
 use hyperion_core::{
@@ -936,6 +936,37 @@ impl HyperionRouter {
             env.ledger().sequence(),
             cfg.flow_window_ledgers,
         )
+    }
+
+    // Bounded projection of limit and consumption observations for a caller-supplied list of
+    // route selectors. Reads only the requested selectors in input order, including duplicates,
+    // and never enumerates the route registry.
+    pub fn policy_window_observations(
+        env: Env,
+        token: Address,
+        routes: Vec<RouteKind>,
+    ) -> Result<Vec<PolicyWindowObservation>, HyperionError> {
+        if routes.len() > MAX_MAINTENANCE_BATCH {
+            return Err(HyperionError::InvalidLimit);
+        }
+        let cfg = storage::config(&env)?;
+        let ledger = env.ledger().sequence();
+        let mut out = vec![&env];
+        for route in routes.iter() {
+            let limit = storage::effective_flow_limit(&env, &token, route)?;
+            let window = storage::flow_window(&env, &token, route);
+            let consumed = flow::effective_consumed(&window, ledger, cfg.flow_window_ledgers)?;
+            let available = flow::available(&window, limit, ledger, cfg.flow_window_ledgers)?;
+            out.push_back(PolicyWindowObservation {
+                route,
+                limit,
+                consumed,
+                available,
+                window_ledgers: cfg.flow_window_ledgers,
+                ledger,
+            });
+        }
+        Ok(out)
     }
 
     pub fn destination_flow_limit(

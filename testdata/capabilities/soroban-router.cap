@@ -55,6 +55,7 @@ method lower_destination_flow_limit
 method lower_token_flow_limit
 method migrate_storage
 method pause
+method policy_window_observations
 method preview_claim_recipient
 method queue_action
 method queue_count

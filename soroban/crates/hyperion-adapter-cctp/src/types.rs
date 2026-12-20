@@ -75,6 +75,20 @@ pub struct DomainLink {
     pub destination_caller: BytesN<32>,
 }
 
+/// A read-only summary of what this deployment can do, for tools that only want to look.
+///
+/// Only the burn lane is reported. The return lane is not advertised here until it is active.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct DeploymentCapabilities {
+    /// False until `initialize` has run.
+    pub configured: bool,
+    /// The same answer `lane_readiness` gives; unknown provider reads count as unavailable.
+    pub burn_lane_available: bool,
+    /// The CCTP message version this build parses.
+    pub message_version: u32,
+}
+
 /// A proposed peer messenger rotation on a remote domain awaiting the timelock delay.
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]

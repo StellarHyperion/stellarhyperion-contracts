@@ -4,9 +4,13 @@
 //! asserting deterministic report normalization while ensuring a wrong environment remains an
 //! explicit mismatch.
 
+extern crate std;
+
 use core::fmt::Write as _;
 use hyperion_core::axelar::DestinationCapability;
 use soroban_sdk::{BytesN, String};
+use std::borrow::ToOwned as _;
+use std::format;
 
 use super::setup::{World, MB_TOKEN_ID};
 
