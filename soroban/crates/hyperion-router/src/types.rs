@@ -15,6 +15,20 @@ pub const LEGACY_SCHEMA_VERSION: u32 = 1;
 // Current Soroban storage schema version for `HyperionRouter`.
 pub const CURRENT_SCHEMA_VERSION: u32 = 3;
 
+/// Build and storage compatibility for local reconciliation tools.
+/// Compatibility is a schema check, not a guarantee that every historical record exists.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct RouterCompatibility {
+    /// Cargo package version of the executing router, not a unique WASM hash.
+    pub build_version: String,
+    pub schema_version: u32,
+    pub current_schema_version: u32,
+    pub initialized: bool,
+    pub migration_pending: bool,
+    pub compatible: bool,
+}
+
 // Everything the router needs to know about itself.
 // Everything the router needs to know about itself.
 //

@@ -11,6 +11,7 @@ mod admin;
 mod benchmarks;
 mod capabilities;
 mod codec_parity;
+mod compatibility;
 mod discovery;
 mod event_codec_parity;
 mod event_fixtures;

@@ -36,8 +36,9 @@ pub use types::{
     ClaimProvenance, ClaimSettlementResult, Config, DebitBreakdown, Destination, InboundRecord,
     MigrationStatus, Origin, OutboundPreconditions, OutboundRequest, PendingClaim,
     PolicyWindowObservation, QueuedAction, Recipient, RecipientEligibility, RouteConfig,
-    RouteQuote, RouteQuoteV2, SourceDebit, TokenConfig, TransferRecord, CURRENT_SCHEMA_VERSION,
-    LEGACY_SCHEMA_VERSION, MAX_MAINTENANCE_BATCH, MAX_QUEUED_ACTION_CHAIN_LEN, MAX_REASON_LEN,
+    RouteQuote, RouteQuoteV2, RouterCompatibility, SourceDebit, TokenConfig, TransferRecord,
+    CURRENT_SCHEMA_VERSION, LEGACY_SCHEMA_VERSION, MAX_MAINTENANCE_BATCH,
+    MAX_QUEUED_ACTION_CHAIN_LEN, MAX_REASON_LEN,
 };
 
 use hyperion_core::{
@@ -888,6 +889,26 @@ impl HyperionRouter {
 
     pub fn get_action_payload(env: Env, id: u64) -> Result<QueuedAction, HyperionError> {
         storage::action_payload(&env, id).ok_or(HyperionError::TimelockNotQueued)
+    }
+
+    /// Observe the executing build and stored schema without migrating or extending TTLs.
+    /// Older contracts without this method must be treated as unsupported by callers.
+    pub fn get_compatibility(env: Env) -> RouterCompatibility {
+        let initialized = storage::is_initialized(&env);
+        let schema_version = storage::schema_version(&env);
+        let migration_pending = storage::migration_state(&env)
+            .map(|state| state.migration_pending)
+            .unwrap_or(false);
+        RouterCompatibility {
+            build_version: String::from_str(&env, env!("CARGO_PKG_VERSION")),
+            schema_version,
+            current_schema_version: CURRENT_SCHEMA_VERSION,
+            initialized,
+            migration_pending,
+            compatible: initialized
+                && schema_version == CURRENT_SCHEMA_VERSION
+                && !migration_pending,
+        }
     }
 
     pub fn get_migration_status(env: Env) -> MigrationStatus {
