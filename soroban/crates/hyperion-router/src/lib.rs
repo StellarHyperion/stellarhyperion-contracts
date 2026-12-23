@@ -433,6 +433,26 @@ impl HyperionRouter {
         ))
     }
 
+    // Optional quote metadata: the ledger sequence at which the current flow window ends.
+    //
+    // The boundary is exclusive: it is the first ledger of the next window. It is a ledger
+    // sequence, not a timestamp, because that is what flow windows are measured in. Route and
+    // destination limits share the same window length, so one boundary covers both. Usage decays
+    // across the next window, so reaching the boundary does not restore the full limit at once.
+    //
+    // `None` means no window policy is active: the router is not initialized, or no flow limit
+    // resolves for this token and route. Pauses and disabled lanes do not stop the window; the
+    // quote's own `reason` reports those. This is a separate read so that the existing quote
+    // structs keep their exact schema.
+    pub fn quote_window_end(env: Env, token: Address, route: RouteKind) -> Option<u32> {
+        let window_ledgers = storage::config(&env).ok()?.flow_window_ledgers;
+        storage::effective_flow_limit(&env, &token, route).ok()?;
+        flow::epoch_of(env.ledger().sequence(), window_ledgers)
+            .ok()?
+            .checked_add(1)?
+            .checked_mul(window_ledgers)
+    }
+
     // Versioned quote wrapper; legacy quote_routes retains its exact schema.
     pub fn quote_routes_v2(
         env: Env,
@@ -1933,5 +1953,106 @@ fn payout_balance(client: &token::Client, to: &Address) -> Result<i128, Hyperion
         Ok(Ok(balance)) if balance >= 0 => Ok(balance),
         Err(Ok(error)) if is_missing_trustline(client, error) => Ok(0),
         _ => Err(HyperionError::InvalidAmount),
+    }
+}
+
+#[cfg(test)]
+mod quote_window_end_tests {
+    use super::*;
+    use soroban_sdk::testutils::{Address as _, Ledger as _};
+
+    const WINDOW: u32 = 100;
+
+    fn at(env: &Env, ledger: u32) {
+        env.ledger().with_mut(|li| li.sequence_number = ledger);
+    }
+
+    // An initialized router with one registered token, sitting at the start of a window.
+    fn router() -> (Env, HyperionRouterClient<'static>, Address) {
+        let env = Env::default();
+        env.mock_all_auths();
+        at(&env, 1_000);
+        let client = HyperionRouterClient::new(&env, &env.register(HyperionRouter, ()));
+        let account = Address::generate(&env);
+        client.initialize(
+            &account,
+            &account,
+            &account,
+            &0,
+            &WINDOW,
+            &MIN_TIMELOCK_DELAY,
+        );
+        let token = Address::generate(&env);
+        let cfg = TokenConfig {
+            decimals: 7,
+            flow_limit: 1_000,
+            enabled: true,
+        };
+        env.as_contract(&client.address, || {
+            storage::set_token_config(&env, &token, &cfg)
+        });
+        (env, client, token)
+    }
+
+    #[test]
+    fn the_boundary_is_the_first_ledger_of_the_next_window() {
+        let (env, client, token) = router();
+        for (ledger, end) in [(1_000, 1_100), (1_099, 1_100), (1_100, 1_200)] {
+            at(&env, ledger);
+            for route in ALL_ROUTES {
+                assert_eq!(client.quote_window_end(&token, &route), Some(end));
+            }
+            // The advertised ledger is exactly where flow accounting changes window.
+            let epoch = |ledger| flow::epoch_of(ledger, WINDOW).unwrap();
+            assert_eq!(epoch(end - 1), epoch(ledger));
+            assert_eq!(epoch(end), epoch(ledger) + 1);
+        }
+    }
+
+    #[test]
+    fn no_active_policy_is_unavailable_rather_than_a_zero_ledger() {
+        let (env, client, _) = router();
+        let stranger = Address::generate(&env);
+        assert_eq!(client.quote_window_end(&stranger, &RouteKind::Cctp), None);
+
+        let bare = HyperionRouterClient::new(&env, &env.register(HyperionRouter, ()));
+        assert_eq!(bare.quote_window_end(&stranger, &RouteKind::Cctp), None);
+    }
+
+    #[test]
+    fn a_pause_or_a_spent_limit_does_not_hide_the_boundary() {
+        let (_, client, token) = router();
+        let account = client.get_config().admin;
+        client.lower_token_flow_limit(&account, &token, &0);
+        client.disable_route(&account, &RouteKind::Cctp);
+        client.pause(&account);
+        assert_eq!(
+            client.quote_window_end(&token, &RouteKind::Cctp),
+            Some(1_100)
+        );
+    }
+
+    #[test]
+    fn a_boundary_past_the_last_ledger_is_unavailable_rather_than_a_panic() {
+        let (env, client, token) = router();
+        env.as_contract(&client.address, || {
+            let mut cfg = storage::config(&env).unwrap();
+            cfg.flow_window_ledgers = u32::MAX;
+            storage::set_config(&env, &cfg);
+        });
+        assert_eq!(
+            client.quote_window_end(&token, &RouteKind::Cctp),
+            Some(u32::MAX)
+        );
+        env.as_contract(&client.address, || {
+            let mut cfg = storage::config(&env).unwrap();
+            cfg.flow_window_ledgers = 1 << 31;
+            storage::set_config(&env, &cfg);
+            env.ledger().with_mut(|li| li.sequence_number = 1 << 31);
+            assert_eq!(
+                HyperionRouter::quote_window_end(env.clone(), token.clone(), RouteKind::Cctp),
+                None
+            );
+        });
     }
 }
