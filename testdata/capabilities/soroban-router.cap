@@ -38,6 +38,7 @@ method get_action_payload
 method get_adapter
 method get_claim
 method get_claim_provenance
+method get_compatibility
 method get_config
 method get_migration_status
 method get_queued
@@ -63,6 +64,7 @@ method quote_fingerprint
 method quote_routes
 method quote_routes_for_destination
 method quote_routes_v2
+method quote_window_end
 method settle_claim
 method settle_claims
 method supports_paid_route
