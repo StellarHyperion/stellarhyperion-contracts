@@ -13,7 +13,7 @@ finality.
 | Scenario | Primary Signal | Exit Code | Root Cause | First Read-Only Check |
 | --- | --- | --- | --- | --- |
 | Network mismatch | `snapshot must name the selected network`, `unknown selected registry chain`, or `network.*` `drift` | `2` (error) or `1` (drift) | Snapshot `network` or `networkPassphrase` does not match `--network` / selected registry | `verify-registry.mjs` with explicit `--network` and `--revision` |
-| Stale archive | `archive differs from a clean SDK build` (`changed`/`missing`/`extra`) or `drift` against pinned `git:<sha>` | `1` | Packed `.tgz` or local `dist/` was built from a different commit than the selected revision | `npm run verify:archive -- <archive.tgz>` and `npm run verify:consumer -- <archive.tgz>` |
+| Stale archive | `archive differs from a clean SDK build` (`changed`/`missing`/`extra`) or `drift` against pinned `git:<sha>` | `1` | Packed `.tgz` or local `dist/` was built from a different commit than the selected revision | `npm run verify:archive -- <archive.tgz>` |
 | Absent optional chain | `state: "unknown"`, `healthy: false`, or `unknown selected registry chain <chain>` | `1` (`unknown`) or `2` (unknown chain) | Optional chain/rail is omitted, `{ "status": "unavailable" }`, or not in the selected registry | `verify-registry.mjs` and inspect `.results[]` where `state == "unknown"` |
 | Local fixture | `evidenceOrigin: "recorded-read-only-observations"` or `recordedFixtureGeneratedAt: "unknown-historical-date"` | `0` or `1` | Input is a recorded/local fixture rather than live RPC, or lacks a recorded generation time | Inspect `.observationProvenance` and `.evidenceOrigin` in `verify-registry.mjs` output |
 
@@ -130,7 +130,7 @@ archive verification failed: archive differs from a clean SDK build
    ```
 2. Verify clean browser and server consumer compilation/resolution from the packed archive:
    ```sh
-   cd packages/protocol && npm run verify:consumer -- path/to/hyperion-protocol.tgz
+   cd packages/protocol && npm run verify:archive -- path/to/hyperion-protocol.tgz
    ```
 3. Check the archive manifest's `sourceRevision` matches the pinned `git:<40-char-sha>` passed to
    `script/stellar/verify-registry.mjs`.

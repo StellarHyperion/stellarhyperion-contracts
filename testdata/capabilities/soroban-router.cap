@@ -38,6 +38,7 @@ method get_action_payload
 method get_adapter
 method get_claim
 method get_claim_provenance
+method get_compatibility
 method get_config
 method get_migration_status
 method get_queued
