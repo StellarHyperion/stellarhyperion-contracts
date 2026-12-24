@@ -42,6 +42,17 @@ returns transaction and account deep-link availability for a known registry key,
 unknown key. `explorerLinkAvailability(metadata)` provides the same check for partial explorer
 metadata; neither helper contacts an explorer service.
 
+EVM chain ids and Circle CCTP domains are distinct branded numeric types. The deployment parser
+validates raw chain-id numbers and returns the branded form; CCTP message parsing brands the
+provider domain at the wire boundary. The runtime values remain numbers, so JSON and provider wire
+formats do not change. Use `asEvmChainId` or `asCctpDomain` only when converting a value from an
+external numeric source.
+
+`summarizeTimelockAction(observation, ledgerTime)` is a read-only display helper. Its caller supplies
+the ledger timestamp and an observation; cancellation comes from the immutable audit event, while
+unknown outcomes and actions past their execution window are reported as unavailable. It does not
+change authority, execution, or contract entrypoints.
+
 ```ts
 import { parseStellarAddress, planQuotes, formatUnits } from "@hyperion/protocol";
 import { hyperionRouterAbi } from "@hyperion/protocol/abi";
