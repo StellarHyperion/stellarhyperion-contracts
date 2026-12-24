@@ -25,6 +25,8 @@ divergence.
 
 `AMOUNT_ROUNDING_GRID.md` publishes fixture-backed base-unit rounding, floor-to-representable, retained-remainder (`dust`), and fee-plus-conversion examples across supported precision directions.
 
+`SOROBAN_ROUTER_ENTRYPOINTS.md` provides copyable testnet-read examples for route checks, fee quotes, and recovery inspection, with exact typed arguments checked against the generated specifications and no signing instructions.
+
 ## Compatibility and migration notes
 
 - Hyperion note version 1 remains the only supported wire layout. Decoders dispatch by version
