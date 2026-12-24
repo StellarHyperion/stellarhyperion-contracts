@@ -545,6 +545,46 @@ export function chainsFor(network: NetworkMode): readonly Chain[] {
   return keys.map((key) => CHAINS[key]);
 }
 
+/** The address formats a chain accepts, which is what a consumer needs to validate input. */
+export type AddressFormat = "stellar-strkey" | "evm-hex";
+
+/** One chain's entry in an environment-scoped inventory. */
+export interface ChainInventoryEntry {
+  /** The canonical chain key, which is what travels in a `Destination`. */
+  readonly key: ChainKey;
+  /** What to call it on screen. */
+  readonly name: string;
+  /** The address format this chain accepts. */
+  readonly addressFormat: AddressFormat;
+}
+
+/** The chain inventory for one environment, with no entries from the other. */
+export interface ChainInventory {
+  readonly network: NetworkMode;
+  readonly chains: readonly ChainInventoryEntry[];
+}
+
+/**
+ * The canonical IDs, usable display names and supported address formats for one environment.
+ *
+ * Scoped strictly to the requested network: a testnet query never sees mainnet metadata and a
+ * mainnet query never sees testnet metadata, so a fixture mainnet entry cannot leak into a
+ * testnet-only consumer.
+ */
+export function chainInventoryFor(network: NetworkMode): ChainInventory {
+  const chains = chainsFor(network).map((entry) => ({
+    key: entry.key,
+    name: entry.name,
+    addressFormat: entry.family === "stellar" ? "stellar-strkey" : "evm-hex",
+  }));
+  return { network, chains };
+}
+
+/** The address format a chain accepts. */
+export function addressFormatFor(value: Chain): AddressFormat {
+  return value.family === "stellar" ? "stellar-strkey" : "evm-hex";
+}
+
 /** The Stellar end of a network. Exactly one per network, by design. */
 export function stellarChainFor(network: NetworkMode): StellarChain {
   return network === "mainnet" ? STELLAR_MAINNET : STELLAR_TESTNET;
