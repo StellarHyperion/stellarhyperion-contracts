@@ -56,3 +56,7 @@ divergence.
   representable range before custody changes. The exact upper bounds retain normal payout and claim
   behavior. Active deployment remains Stellar Testnet outbound ITS/CCTP; EVM and other rail paths
   require independent validation before activation.
+- `SDK_CHAIN_LOOKUP_MIGRATION.md` is the migration guide for environment-aware chain lookup. It
+  covers canonical chain keys, legacy aliases, disabled entries, display-label collisions and
+  identifier-not-found behavior. Its TypeScript examples are extracted, compiled and executed by
+  `packages/protocol/test/chain-lookup-migration.test.ts`.

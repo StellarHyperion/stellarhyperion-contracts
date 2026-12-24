@@ -37,7 +37,10 @@ against itself.
 
 Explorer URL helpers use the supplied chain's explorer and family metadata directly. They can
 format a known chain fixture even when that chain is not enabled in the runtime registry; this
-does not add it to supported chain lists or routing capabilities.
+does not add it to supported chain lists or routing capabilities. `explorerAvailabilityFor(key)`
+returns transaction and account deep-link availability for a known registry key, or `null` for an
+unknown key. `explorerLinkAvailability(metadata)` provides the same check for partial explorer
+metadata; neither helper contacts an explorer service.
 
 ```ts
 import { parseStellarAddress, planQuotes, formatUnits } from "@hyperion/protocol";
@@ -647,6 +650,14 @@ compatible change such as an appended error, regenerate it with
 alongside the change. A breaking change needs a new schema version and a coordinated rollout
 across the contracts and the SDK. The active deployment is still Stellar Testnet outbound ITS/CCTP,
 and EVM and other rail schemas stay reference data until those rails are independently validated.
+
+## Environment-aware chain lookup migration
+
+Chain selection uses canonical keys and the network mode, never registry insertion order, display
+labels or legacy spellings. [`docs/SDK_CHAIN_LOOKUP_MIGRATION.md`](../../docs/SDK_CHAIN_LOOKUP_MIGRATION.md)
+covers canonical chain IDs, `resolveChainKey` aliases and deprecation hints, disabled entries,
+display-label collisions and identifier-not-found handling. Its TypeScript examples are extracted,
+compiled and executed by `test/chain-lookup-migration.test.ts`.
 
 ## Chain registry diff
 
