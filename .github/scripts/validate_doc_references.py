@@ -13,7 +13,7 @@ import sys
 
 HEADING_RE = re.compile(r"^(#{1,6})\s+(.*\S)\s*$")
 FENCE_RE = re.compile(r"^\s*(```|~~~)")
-TESTDATA_PATH_RE = re.compile(r"(?<![A-Za-z0-9_.-])(testdata/[A-Za-z0-9_./-]+)")
+TESTDATA_PATH_RE = re.compile(r"(?<![A-Za-z0-9_.-])(testdata/[A-Za-z0-9_./\*-]+)")
 NPM_RUN_RE = re.compile(
     r"(?:npm(?:\s+--prefix\s+(?P<prefix>[^\s`'\"]+))?\s+run\s+(?P<script>[A-Za-z0-9_:-]+))"
 )
@@ -105,20 +105,46 @@ def _iter_doc_segments(text: str) -> list[tuple[str, str]]:
     return [(heading, "\n".join(lines)) for heading, lines in segments]
 
 
-def _resolve_npm_package(prefix: str | None, context_window: str, doc_rel: str) -> str:
+def _resolve_npm_package(
+    prefix: str | None,
+    context_window: str,
+    doc_rel: str,
+    match_start: int | None = None,
+    segment: str | None = None,
+) -> str:
     if prefix:
         normalized = prefix.rstrip("/")
         if normalized.endswith("evm"):
             return "evm"
         if normalized.endswith("packages/protocol"):
             return "packages/protocol"
-    if re.search(r"\b(?:cd|from)\s+[`'\"]?(?:\.\./)*evm\b", context_window):
+    # Prefer the nearest preceding `cd`/`from` directory so a later directory mention in the
+    # same collapsed segment cannot hijack resolution of an earlier npm invocation.
+    if segment is not None and match_start is not None:
+        before = segment[:match_start]
+        cd_matches = list(
+            re.finditer(
+                r"\b(?:cd|from)\s+[`'\"]?(?:\.\./)*(packages/protocol|evm)(?!/)\b",
+                before,
+            )
+        )
+        if cd_matches:
+            last = cd_matches[-1].group(1)
+            if last == "evm":
+                return "evm"
+            if last == "packages/protocol":
+                return "packages/protocol"
+    if re.search(r"\b(?:cd|from)\s+[`'\"]?(?:\.\./)*evm(?!/)\b", context_window) and not re.search(
+        r"\b(?:cd|from)\s+[`'\"]?(?:\.\./)*packages/protocol(?!/)\b", context_window
+    ):
         return "evm"
-    if re.search(r"\b(?:cd|from)\s+[`'\"]?(?:\.\./)*packages/protocol\b", context_window):
+    if re.search(r"\b(?:cd|from)\s+[`'\"]?(?:\.\./)*packages/protocol(?!/)\b", context_window):
         return "packages/protocol"
+    if re.search(r"\b(?:cd|from)\s+[`'\"]?(?:\.\./)*evm(?!/)\b", context_window):
+        return "evm"
     if doc_rel == "packages/protocol/README.md":
         return "packages/protocol"
-    if "solhint" in context_window or "forge " in context_window:
+    if "solhint" in context_window:
         return "evm"
     return "packages/protocol"
 
@@ -174,6 +200,17 @@ def validate_repo_docs(repo_root: Path) -> list[StaleReference]:
             # 1. Pinned fixture paths under testdata/
             for match in TESTDATA_PATH_RE.finditer(segment):
                 raw_path = match.group(1).rstrip(".,:;)`'\"")
+                if "*" in raw_path or "?" in raw_path:
+                    import glob as _glob
+                    if not _glob.glob(str(repo_root / raw_path)):
+                        add_finding(
+                            doc_rel,
+                            heading,
+                            "fixture-path",
+                            raw_path,
+                            "glob matches no files in repository",
+                        )
+                    continue
                 target = repo_root / raw_path
                 if not target.exists():
                     add_finding(
@@ -191,7 +228,14 @@ def validate_repo_docs(repo_root: Path) -> list[StaleReference]:
                 start = max(0, match.start() - 160)
                 end = min(len(segment), match.end() + 80)
                 window = segment[start:end]
-                pkg = _resolve_npm_package(prefix, window, doc_rel)
+                in_protocol = script in protocol_scripts
+                in_evm = script in evm_scripts
+                if in_protocol and not in_evm:
+                    pkg = "packages/protocol"
+                elif in_evm and not in_protocol:
+                    pkg = "evm"
+                else:
+                    pkg = _resolve_npm_package(prefix, window, doc_rel, match.start(), segment)
                 available = evm_scripts if pkg == "evm" else protocol_scripts
                 if script not in available:
                     add_finding(
