@@ -1,0 +1,9 @@
+{
+  "network": "testnet",
+  "status": "active",
+  "tokenMessenger": "CDNG7HXAPBWICI2E3AUBP3YZWZELJLYSB6F5CC7WLDTLTHVM74SLRTHP",
+  "messageTransmitter": "CBJ6MTCKKZG73PMDZCJMSFRD7DQEMI4FKDH7CGDSV4W6FHCRBCQAVVJY",
+  "adapter": "CARH6IA4TA5QAJNQG4B4I7N4336JEBS3GYLPZSEBUCWSNYTDRC7L3AHT",
+  "domains": { "sepolia": 0, "base-sepolia": 6, "arc-testnet": 26 },
+  "finalityPolicies": { "sepolia": "Fast", "base-sepolia": "Finalized" }
+}

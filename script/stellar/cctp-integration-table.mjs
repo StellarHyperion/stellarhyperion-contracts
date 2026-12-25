@@ -6,7 +6,8 @@ import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
 const CONTRACT = /^C[A-Z2-7]{55}$/;
-const COLUMNS = ["environment", "domain", "domainId", "tokenMessenger", "messageTransmitter", "adapter", "direction"];
+const COLUMNS = ["environment", "domain", "domainId", "tokenMessenger", "messageTransmitter", "adapter", "direction", "finality"];
+export const FINALITY_POLICIES = ["Finalized", "Fast"];
 
 function contractOrNull(value) {
   return typeof value === "string" && CONTRACT.test(value) ? value : null;
@@ -21,6 +22,15 @@ export function cctpIntegrationRows(manifest, environment) {
     throw new Error(`Manifest is for ${manifest.network}, not ${environment}`);
   if (manifest.domains === null || typeof manifest.domains !== "object" || Array.isArray(manifest.domains))
     throw new Error("Manifest has no domains");
+  // Read-only record of where each lane's finality policy comes from. A lane with no entry reports
+  // the adapter default (Finalized). This never changes what the adapter enforces on-chain.
+  const policies = manifest.finalityPolicies ?? {};
+  if (policies === null || typeof policies !== "object" || Array.isArray(policies))
+    throw new Error("finalityPolicies must be an object");
+  for (const [domain, policy] of Object.entries(policies)) {
+    if (!(domain in manifest.domains)) throw new Error(`finalityPolicies names unknown domain ${domain}`);
+    if (!FINALITY_POLICIES.includes(policy)) throw new Error(`Unknown finality policy for ${domain}`);
+  }
   const contracts = {
     tokenMessenger: contractOrNull(manifest.tokenMessenger),
     messageTransmitter: contractOrNull(manifest.messageTransmitter),
@@ -38,6 +48,7 @@ export function cctpIntegrationRows(manifest, environment) {
       ...contracts,
       // Only outbound activation is recorded in public manifests; inbound is never inferred.
       direction: missing.length ? `incomplete (missing: ${missing.join(", ")})` : "outbound",
+      finality: Object.hasOwn(policies, domain) ? `${policies[domain]} (configured)` : "Finalized (adapter default)",
     };
   });
 }

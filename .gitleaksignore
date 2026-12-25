@@ -72,6 +72,7 @@ c5a57961a318d3743c19c3666a372431902c8b04:script/stellar/test/fixtures/auth-snaps
 c5a57961a318d3743c19c3666a372431902c8b04:script/stellar/test/fixtures/auth-snapshots/valid-paid-dispatch/snapshot.json:generic-api-key:5
 c5a57961a318d3743c19c3666a372431902c8b04:script/stellar/test/inspect-axelar-auth.test.mjs:generic-api-key:94
 c5a57961a318d3743c19c3666a372431902c8b04:script/stellar/test/inspect-axelar-auth.test.mjs:generic-api-key:99
+cb974a6717394a2404b36d86dbd256b04e7e7a08:script/stellar/test/fixtures/cctp-finality-manifest.json:generic-api-key:4
 d8f85f4030dd573fc50bf7f7d2b45507e6a6f60f:deployments/evidence/2026-10-29-cctp.json:generic-api-key:102
 d8f85f4030dd573fc50bf7f7d2b45507e6a6f60f:deployments/evidence/2026-10-29-cctp.json:generic-api-key:78
 da61d40a621a3bf209ba81f9b20a8be77b53350b:soroban/vendor/provenance.json:generic-api-key:120

@@ -25,6 +25,7 @@ mod replay_identity;
 mod stateful_model;
 mod storage_maintenance;
 mod timelock_followups;
+mod timelock_max_offset;
 mod timelock_zero_pending;
 mod trust_surface;
 
