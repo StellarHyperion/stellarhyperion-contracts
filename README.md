@@ -40,6 +40,9 @@ The legacy `bridge_out` and `dispatch` interfaces remain compatible and do not a
 The current wallet-owned router and adapter expose the paid entry point. Their activation and actual source/destination transactions are recorded in `deployments/evidence/2026-10-28-paid-its.json`. Future router upgrades use the existing timelock; adapter upgrades require its admin.
 See [the exact activation runbook](docs/TESTNET_ACTIVATION.md) for reviewed artifacts, admin commands and the live acceptance test.
 
+For copyable, read-only Soroban CLI examples covering route checks, fee quotes, and claim recovery
+inspection, see [Soroban router read examples](docs/SOROBAN_ROUTER_READ_EXAMPLES.md).
+
 ## Claim operations and API compatibility
 
 The additive EVM `settleClaims` and Soroban `settle_claims` process 1–50 claim IDs and return
