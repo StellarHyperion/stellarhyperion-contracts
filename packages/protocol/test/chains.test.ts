@@ -15,6 +15,7 @@ import {
   chainByEvmId,
   chainByKey,
   chainKeyFromId,
+  chainInventoryFor,
   chainsFor,
   compareChainRegistries,
   evmChainsFor,
@@ -167,6 +168,41 @@ describe("telling the two families apart", () => {
       expect(entry.network).toBe("testnet");
       expect(entry.family).toBe("evm");
     }
+  });
+
+  it("exposes a consumer inventory scoped to one environment", () => {
+    const mainnet = chainInventoryFor("mainnet");
+    const testnet = chainInventoryFor("testnet");
+
+    expect(mainnet.map((entry) => entry.canonicalId)).toEqual([
+      "stellar",
+      "ethereum",
+      "base",
+      "arc",
+    ]);
+    expect(testnet.map((entry) => entry.canonicalId)).toEqual([
+      "stellar-testnet",
+      "sepolia",
+      "base-sepolia",
+      "arc-testnet",
+      "local",
+    ]);
+    expect(testnet.some((entry) => entry.canonicalId === "stellar")).toBe(false);
+    expect(testnet.some((entry) => entry.displayName === "Ethereum")).toBe(false);
+    expect(testnet.find((entry) => entry.canonicalId === "sepolia")).toMatchObject({
+      canonicalId: "sepolia",
+      displayName: "Ethereum Sepolia",
+      addressFormats: ["evm-hex"],
+    });
+    expect(testnet.find((entry) => entry.canonicalId === "stellar-testnet")).toMatchObject({
+      canonicalId: "stellar-testnet",
+      displayName: "Stellar Testnet",
+      addressFormats: [
+        "stellar-account-strkey",
+        "stellar-contract-strkey",
+        "stellar-muxed-account-strkey",
+      ],
+    });
   });
 });
 

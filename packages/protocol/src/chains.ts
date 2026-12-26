@@ -554,6 +554,43 @@ export function evmChainsFor(network: NetworkMode): readonly EvmChain[] {
   return chainsFor(network).filter(isEvmChain);
 }
 
+/** Address encodings accepted by consumers for a chain in the inventory. */
+export type ChainAddressFormat =
+  "stellar-account-strkey" | "stellar-contract-strkey" | "stellar-muxed-account-strkey" | "evm-hex";
+
+/** The stable, display-oriented view of a chain exposed to SDK consumers. */
+export interface ChainInventoryEntry {
+  /** The canonical identifier used by destinations and the registry. */
+  readonly canonicalId: ChainKey;
+  /** A human-readable name suitable for a chain picker. */
+  readonly displayName: string;
+  /** Address encodings supported by this chain family. */
+  readonly addressFormats: readonly ChainAddressFormat[];
+}
+
+const STELLAR_ADDRESS_FORMATS: readonly ChainAddressFormat[] = [
+  "stellar-account-strkey",
+  "stellar-contract-strkey",
+  "stellar-muxed-account-strkey",
+];
+const EVM_ADDRESS_FORMATS: readonly ChainAddressFormat[] = ["evm-hex"];
+
+/**
+ * Return the consumer-facing chain inventory for exactly one environment.
+ *
+ * This deliberately projects the registry instead of returning chain descriptors. A caller asking
+ * for testnet should not receive mainnet RPC URLs, explorers, or other fixture metadata by
+ * accident; only the canonical id, display name, and address formats needed to render a selector
+ * are returned.
+ */
+export function chainInventoryFor(network: NetworkMode): readonly ChainInventoryEntry[] {
+  return chainsFor(network).map((entry) => ({
+    canonicalId: entry.key,
+    displayName: entry.name,
+    addressFormats: entry.family === "stellar" ? STELLAR_ADDRESS_FORMATS : EVM_ADDRESS_FORMATS,
+  }));
+}
+
 /** An EVM chain by its chain id, which is what a connected wallet reports. */
 export function chainByEvmId(chainId: number): EvmChain | null {
   for (const key of CHAIN_KEYS) {
