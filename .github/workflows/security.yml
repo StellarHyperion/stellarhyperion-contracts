@@ -33,7 +33,7 @@ jobs:
 
     steps:
       - name: Restrict build network access
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # verified upstream v2 snapshot
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # verified upstream v2 snapshot
         with:
           egress-policy: block
           disable-sudo-and-containers: true
@@ -62,7 +62,7 @@ jobs:
       - name: Install cargo-audit
         # A prebuilt binary rather than cargo install, which would spend several minutes compiling
         # an auditing tool before it audits anything.
-        uses: taiki-e/install-action@b581dad4aab2de49d9f6c9a8dfadeeef765c8960 # v2.90.13
+        uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
         with:
           tool: cargo-audit
 
@@ -106,7 +106,7 @@ jobs:
 
     steps:
       - name: Restrict build network access
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # verified upstream v2 snapshot
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # verified upstream v2 snapshot
         with:
           egress-policy: block
           disable-sudo-and-containers: true
@@ -190,7 +190,7 @@ jobs:
 
     steps:
       - name: Restrict build network access
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # verified upstream v2 snapshot
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # verified upstream v2 snapshot
         with:
           egress-policy: block
           disable-sudo-and-containers: true
