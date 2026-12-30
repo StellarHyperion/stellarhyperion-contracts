@@ -1,0 +1,14 @@
+[package]
+name = "hyperion-cctp-replay"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "Apache-2.0"
+
+[workspace]
+
+[features]
+capture = ["kanatoko/capture"]
+
+[dependencies]
+kanatoko = { version = "=30.2.0", default-features = false, features = ["replay"] }
