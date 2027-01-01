@@ -4,7 +4,9 @@
 //! surface without touching the router, and the two must be reviewed independently.
 
 use super::{capability, setup::World};
-use hyperion_core::RouteKind;
+use crate::{CctpAdapter, CctpAdapterClient};
+use hyperion_core::{cctp, RouteKind};
+use soroban_sdk::Env;
 
 const SNAPSHOT: &str =
     include_str!("../../../../../testdata/capabilities/soroban-cctp-adapter.cap");
@@ -35,4 +37,24 @@ fn the_paid_entry_point_is_declared_and_callable() {
     let paid = capability::values(SNAPSHOT, "paid-method");
     assert_eq!(paid, ["dispatch_from_revision"]);
     assert!(methods.contains(&"dispatch_from_revision"));
+}
+
+#[test]
+fn an_adapter_nobody_initialized_reports_nothing_available() {
+    let env = Env::default();
+    let id = env.register(CctpAdapter, ());
+    let summary = CctpAdapterClient::new(&env, &id).deployment_capabilities();
+
+    assert!(!summary.configured);
+    assert!(!summary.burn_lane_available);
+    assert_eq!(summary.message_version, cctp::MESSAGE_VERSION);
+}
+
+#[test]
+fn a_configured_adapter_reports_itself_and_the_message_version() {
+    let world = World::new();
+    let summary = world.adapter().deployment_capabilities();
+
+    assert!(summary.configured);
+    assert_eq!(summary.message_version, cctp::MESSAGE_VERSION);
 }

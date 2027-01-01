@@ -15,3 +15,4 @@ mod setup;
 mod capabilities;
 mod diagnostics;
 mod maintenance;
+mod peer_coverage;

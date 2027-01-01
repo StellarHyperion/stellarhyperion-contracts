@@ -80,7 +80,7 @@ contract RouteCompatibilityReport is DeployConfig {
             bool paused = router.routePaused(route);
             bool supportsChain = false;
             if (adapterAddr != address(0)) {
-                try IRailAdapter(adapterAddr).supports(stellarChain) returns (bool ok) {
+                try IRailAdapter(adapterAddr).supportsChain(stellarChain) returns (bool ok) {
                     supportsChain = ok;
                 } catch {}
             }

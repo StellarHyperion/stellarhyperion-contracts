@@ -73,7 +73,12 @@ use soroban_sdk::{
 };
 
 use rail::{InterchainTokenServiceClient, Token, TokenManagerType};
-use types::{ChainLink, Config, PaidDispatchAuthSpec, PendingRotation};
+use types::{
+    ChainLink, Config, PaidDispatchAuthSpec, PeerCoverage, PeerCoverageEntry, PendingRotation,
+};
+
+/// Most destinations one `peer_coverage` call will look at.
+const MAX_COVERAGE_CHAINS: u32 = 32;
 
 #[contract]
 pub struct AxelarAdapter;
@@ -943,6 +948,29 @@ impl AxelarAdapter {
     ) -> Result<Option<PendingRotation>, HyperionError> {
         let _ = storage::link(&env, &chain).ok_or(HyperionError::UnknownChain)?;
         Ok(storage::pending_rotation(&env, &chain))
+    }
+
+    /// Read-only peer inventory for local deployment checks. For each destination the caller
+    /// lists, says whether the network is unknown, linked without a peer, or linked with one.
+    /// It changes nothing and does not extend any storage entry.
+    pub fn peer_coverage(
+        env: Env,
+        chains: Vec<String>,
+    ) -> Result<Vec<PeerCoverageEntry>, HyperionError> {
+        if chains.len() > MAX_COVERAGE_CHAINS {
+            return Err(HyperionError::InvalidLimit);
+        }
+        let zero = BytesN::from_array(&env, &[0u8; 20]);
+        let mut report = Vec::new(&env);
+        for chain in chains.iter() {
+            let coverage = match storage::peek_link(&env, &chain) {
+                None => PeerCoverage::UnknownNetwork,
+                Some(link) if link.peer == zero => PeerCoverage::MissingPeer,
+                Some(_) => PeerCoverage::ConfiguredPeer,
+            };
+            report.push_back(PeerCoverageEntry { chain, coverage });
+        }
+        Ok(report)
     }
 
     pub fn is_chain_enabled(env: Env, chain: String) -> Result<bool, HyperionError> {

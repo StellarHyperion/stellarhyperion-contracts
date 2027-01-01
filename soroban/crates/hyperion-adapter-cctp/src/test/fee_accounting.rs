@@ -308,3 +308,34 @@ fn an_inbound_under_mint_commits_no_accounting() {
         .receive(&w.relayer, &spec.encode(&w.env), &w.attestation());
     assert!(published(&w, &mint_accounted(&w, 32, 0, 0)));
 }
+
+#[test]
+fn the_burn_events_keep_their_meaning_across_independent_runs_of_one_scenario() {
+    // Each run builds its own environment, so ledger numbers and hashes are free to differ. The
+    // topics and the field meanings of both events must not.
+    let run = || {
+        let w = World::new();
+        let nonce = w.router().bridge_out(&w.user, &request(&w));
+        let net = net_of(HUNDRED);
+        assert!(published(
+            &w,
+            &events::Dispatched {
+                token: w.token_id.clone(),
+                destination_domain: ETHEREUM_DOMAIN,
+                amount: net,
+                mint_recipient: request(&w).destination.address,
+                max_fee: 0,
+                min_finality_threshold: FINALITY_THRESHOLD_FINALIZED,
+                mapping_revision: 1,
+                router_nonce: nonce,
+            }
+        ));
+        assert!(published(
+            &w,
+            &burn_accounted(&w, nonce, net, 0, net, false, FINALITY_THRESHOLD_FINALIZED)
+        ));
+        (nonce, net, fee_out_count(&w))
+    };
+
+    assert_eq!(run(), run());
+}

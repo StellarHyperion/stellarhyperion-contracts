@@ -53,3 +53,22 @@ pub struct PaidDispatchAuthSpec {
     pub gas_recipient: Address,
     pub gas_amount: i128,
 }
+
+/// Where one destination stands for peer trust on this adapter.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum PeerCoverage {
+    /// No lane is linked under this name, so the network is not one this adapter knows.
+    UnknownNetwork,
+    /// The lane is linked but its peer is the zero address.
+    MissingPeer,
+    /// The lane is linked with a non zero peer.
+    ConfiguredPeer,
+}
+
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct PeerCoverageEntry {
+    pub chain: String,
+    pub coverage: PeerCoverage,
+}

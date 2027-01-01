@@ -175,3 +175,19 @@ test("restoration preamble costs remain separate and exact", () => {
   assert.equal(r.automaticRestorationIncluded, false);
   assert.equal(r.complete, true);
 });
+
+test("a report with missing ledger entries is flagged truncated with bounded totals", () => {
+  const f = fixture(2);
+  f.scenarios[0].ledgerResponse.entries.pop();
+  const s = projectStorageCosts(f, codec).scenarios[0];
+  assert.equal(s.summary.requestedKeys, 2);
+  assert.equal(s.summary.observedEntries, 1);
+  assert.equal(s.summary.truncated, true);
+  assert.equal(s.summary.recordedXdrBytes, s.categories.persistent.recordedXdrBytes);
+});
+
+test("a full report is not flagged truncated", () => {
+  const s = projectStorageCosts(fixture(2), codec).scenarios[0];
+  assert.equal(s.summary.observedEntries, 2);
+  assert.equal(s.summary.truncated, false);
+});

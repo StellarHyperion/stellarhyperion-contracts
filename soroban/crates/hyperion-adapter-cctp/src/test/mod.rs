@@ -17,6 +17,7 @@
 mod capability;
 
 mod admin;
+mod annotate;
 mod circle;
 mod fee_accounting;
 mod inbound;
@@ -25,6 +26,7 @@ mod paid;
 mod setup;
 
 mod maintenance;
+mod mapping_revision_noop;
 
 mod approval;
 

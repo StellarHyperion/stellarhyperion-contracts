@@ -46,6 +46,14 @@ describe("hex", () => {
     const all = new Uint8Array(256);
     for (let i = 0; i < 256; i += 1) all[i] = i;
     expect(fromHex(toHex(all))).toEqual(all);
+    expect(fromHex(toHex(all).replace(/^0x/, "0X"))).toEqual(all);
+  });
+
+  it("encodes every single byte with a lowercase prefix and two lowercase digits", () => {
+    for (let value = 0; value < 256; value += 1) {
+      const expected = `0x${value.toString(16).padStart(2, "0")}`;
+      expect(toHex(new Uint8Array([value]))).toBe(expected);
+    }
   });
 
   it("pads a single digit byte", () => {
@@ -171,6 +179,23 @@ describe("plumbing", () => {
   it("concatenates in order", () => {
     const joined = concatBytes(new Uint8Array([1]), new Uint8Array(), new Uint8Array([2, 3]));
     expect(joined).toEqual(new Uint8Array([1, 2, 3]));
+  });
+
+  it("does not alias partially overlapping views of the same fixture", () => {
+    const fixture = new Uint8Array([0x10, 0x11, 0x12, 0x13, 0x14, 0x15]);
+    const first = fixture.subarray(1, 4);
+    const second = fixture.subarray(3, 6);
+
+    const joined = concatBytes(first, second);
+    expect(joined).toEqual(new Uint8Array([0x11, 0x12, 0x13, 0x13, 0x14, 0x15]));
+
+    joined[0] = 0xff;
+    joined[5] = 0xee;
+
+    expect(joined).toEqual(new Uint8Array([0xff, 0x12, 0x13, 0x13, 0x14, 0xee]));
+    expect(fixture).toEqual(new Uint8Array([0x10, 0x11, 0x12, 0x13, 0x14, 0x15]));
+    expect(first).toEqual(new Uint8Array([0x11, 0x12, 0x13]));
+    expect(second).toEqual(new Uint8Array([0x13, 0x14, 0x15]));
   });
 
   it("compares by content and by length", () => {

@@ -342,3 +342,24 @@ fn keeping_an_unconfigured_adapter_alive_is_refused() {
         Err(Ok(HyperionError::NotInitialized))
     );
 }
+
+#[test]
+fn repeated_quotes_are_identical_until_the_fee_policy_changes() {
+    let w = World::new();
+    w.adapter()
+        .set_fee_policy(&5, &cctp::FINALITY_THRESHOLD_FINALIZED);
+    w.adapter()
+        .set_lane_finality_policy(&ETHEREUM_DOMAIN, &FinalityPolicy::Fast);
+
+    let first = w.adapter().quote_dispatch(&w.ethereum(), &100_000);
+    let second = w.adapter().quote_dispatch(&w.ethereum(), &100_000);
+    assert_eq!(first, second);
+    assert_eq!(first.max_fee, 50);
+    assert_eq!(first.min_finality_threshold, cctp::FINALITY_THRESHOLD_FAST);
+
+    w.adapter()
+        .set_fee_policy(&10, &cctp::FINALITY_THRESHOLD_FINALIZED);
+    let changed = w.adapter().quote_dispatch(&w.ethereum(), &100_000);
+    assert_eq!(changed.max_fee, 100);
+    assert_eq!(changed.min_finality_threshold, first.min_finality_threshold);
+}

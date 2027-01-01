@@ -159,6 +159,17 @@ export function projectStorageCosts(record, codec = cliCodec) {
       c.entries++;
       if (row.xdrBytes !== null) c.recordedXdrBytes += row.xdrBytes;
     }
+    const observed = rows.filter((r) => r.state !== "unavailable").length;
+    const summary = {
+      requestedKeys: keys.length,
+      observedEntries: observed,
+      recordedXdrBytes: Object.values(costs).reduce(
+        (sum, c) => sum + (c.recordedXdrBytes ?? 0),
+        0,
+      ),
+      // A report that is missing entries lists what it saw, not the whole inventory.
+      truncated: observed < keys.length,
+    };
     const maintenanceFee = fee(sim.minResourceFee);
     const restorationFee = sim.restorePreamble
       ? fee(sim.restorePreamble.minResourceFee)
@@ -168,6 +179,7 @@ export function projectStorageCosts(record, codec = cliCodec) {
       latestLedger,
       simulationLedger: sim.latestLedger,
       categories: costs,
+      summary,
       records: rows,
       resources: invoked.resources,
       fees: {

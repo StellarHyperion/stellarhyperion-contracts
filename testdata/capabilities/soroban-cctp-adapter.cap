@@ -14,6 +14,7 @@ method audit_allowance
 method cancel_messenger_rotation
 method cancel_peer_rotation
 method check_dispatch_revision
+method deployment_capabilities
 method dispatch_from_revision
 method dispatch_revision
 method domain_for

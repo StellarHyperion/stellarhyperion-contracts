@@ -1,13 +1,14 @@
 //! A local rehearsal that crosses the actual router and adapter entrypoints in both directions.
 
 use hyperion_core::{
-    cctp::{BurnMessage, CctpMessage, CctpOutboundNote},
+    cctp::{BurnMessage, CctpMessage, CctpOutboundNote, FINALITY_THRESHOLD_FINALIZED},
     HyperionError, RouteKind,
 };
 use hyperion_router::{Destination, OutboundRequest};
 use soroban_sdk::{testutils::Address as _, Address, BytesN};
 
 use super::setup::{net_of, World, ETHEREUM_DOMAIN, EVM_DECIMALS, HUNDRED};
+use crate::FinalityPolicy;
 
 const ARRIVING: i128 = 500_000_000;
 
@@ -94,4 +95,58 @@ fn cctp_rehearsal_checks_burn_mint_movement_and_recipient_bound_claim_recovery()
     );
     assert!(!world.router().get_claim(&claim_id).settled);
     assert_eq!(world.token().balance(&world.router_id), ARRIVING);
+}
+
+/// Send the same transfer to the same configured destination under a provider fee budget.
+fn burn_with_fee_budget(bps: u32) -> (i128, i128, BytesN<32>, u32, CctpOutboundNote) {
+    let world = World::new();
+    world
+        .adapter()
+        .set_fee_policy(&bps, &FINALITY_THRESHOLD_FINALIZED);
+    world
+        .adapter()
+        .set_lane_finality_policy(&ETHEREUM_DOMAIN, &FinalityPolicy::Fast);
+    let outbound = OutboundRequest {
+        token: world.token_id.clone(),
+        amount: HUNDRED,
+        route: RouteKind::Cctp,
+        destination: Destination {
+            chain: world.ethereum(),
+            address: evm_recipient(&world),
+            mapping_revision: 1,
+        },
+        destination_decimals: EVM_DECIMALS,
+        min_destination_amount: 0,
+    };
+    world.router().bridge_out(&world.user, &outbound);
+
+    let burn = world.messenger().last_burn();
+    let note = CctpOutboundNote::decode(&world.env, &world.messenger().last_hook()).unwrap();
+    (
+        burn.max_fee,
+        burn.burned,
+        burn.mint_recipient,
+        burn.destination_domain,
+        note,
+    )
+}
+
+#[test]
+fn a_provider_fee_change_moves_the_budget_but_not_the_recipient_encoding() {
+    let (low_fee, low_burned, low_recipient, low_domain, low_note) = burn_with_fee_budget(5);
+    let (high_fee, high_burned, high_recipient, high_domain, high_note) = burn_with_fee_budget(10);
+    let net = net_of(HUNDRED);
+
+    // The fee budget is the only transit amount that follows the setting, and it is exact.
+    assert_eq!(low_fee, net * 5 / 10_000);
+    assert_eq!(high_fee, net * 10 / 10_000);
+    assert_ne!(low_fee, high_fee);
+    assert_eq!(low_burned, net);
+    assert_eq!(high_burned, net);
+
+    // Who gets paid, where, and how it is written stay the same.
+    assert_eq!(low_recipient, high_recipient);
+    assert_eq!(low_domain, ETHEREUM_DOMAIN);
+    assert_eq!(low_domain, high_domain);
+    assert_eq!(low_note, high_note);
 }

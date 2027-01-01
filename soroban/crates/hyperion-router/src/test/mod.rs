@@ -11,6 +11,7 @@ mod admin;
 mod benchmarks;
 mod capabilities;
 mod codec_parity;
+mod compatibility;
 mod discovery;
 mod event_codec_parity;
 mod event_fixtures;
@@ -24,6 +25,8 @@ mod replay_identity;
 mod stateful_model;
 mod storage_maintenance;
 mod timelock_followups;
+mod timelock_max_offset;
+mod timelock_zero_pending;
 mod trust_surface;
 
 use hyperion_core::{FaultStage, ProviderFaultController};
@@ -56,6 +59,7 @@ impl ProviderFaultFixture {
     }
 }
 
-mod outbound_policy_regression;
-mod timelock_cancel_view;
 mod claim_similar_asset;
+mod outbound_policy_regression;
+mod policy_window;
+mod timelock_cancel_view;

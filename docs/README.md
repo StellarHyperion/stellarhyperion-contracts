@@ -17,6 +17,10 @@ divergence.
 
 `EMERGENCY_GOVERNANCE_HANDOFF.md` is a status template for emergency governance handoffs: public configuration, active pauses, pending actions, and how to read fallback state without implying that new authority has already taken effect.
 
+`GOVERNANCE_TIME.md` explains how timelock `eta`/`ReadyAt` values relate to UTC ledger close time, polling tolerances, and how a local simulated timestamp differs from an executable network action.
+
+`ROUTE_RETIREMENT_CHECKLIST.md` lists the read-only captures of final router and adapter policy, pending action and provider receipts, and outstanding claim references required before retiring a Soroban route, and records the recovery guarantees that must stay unchanged.
+
 `HOSTILE_FIXTURES.md` documents the test-only hostile Soroban token and rail-receiver fixtures, what each mode does at the router's real boundaries, and the rollback invariants the suite asserts.
 
 `EVM_LOCAL_STATE_RUNBOOK.md` documents repeatable Anvil local-state snapshot and reset workflows for `HyperionRouter` and its Foundry deployment scripts, what resetting destroys, and which fixture outputs are safe to share.
@@ -36,6 +40,8 @@ divergence.
   record the fee budget, measured burn, retained dust and attested destination deduction in
   explicit units, and existing `cctp_out` / `cctp_in` decoding is unchanged. See
   `CCTP_FEE_ACCOUNTING.md`.
+- `CCTP_ROLLBACK_DECISION.md` is a synthetic worked example of the evidence to compare before
+  changing a local CCTP link, and why a rollback does not recover a transfer.
 - The Axelar token-manager probe (`probe_token_manager`) is an additive read-only view. It
   establishes token id, manager type, local mapping, remote trust and paid-send reads through
   real ITS calls. Unknown manager types and missing methods block it, and a matching symbol never
@@ -50,3 +56,7 @@ divergence.
   representable range before custody changes. The exact upper bounds retain normal payout and claim
   behavior. Active deployment remains Stellar Testnet outbound ITS/CCTP; EVM and other rail paths
   require independent validation before activation.
+- `SDK_CHAIN_LOOKUP_MIGRATION.md` is the migration guide for environment-aware chain lookup. It
+  covers canonical chain keys, legacy aliases, disabled entries, display-label collisions and
+  identifier-not-found behavior. Its TypeScript examples are extracted, compiled and executed by
+  `packages/protocol/test/chain-lookup-migration.test.ts`.
