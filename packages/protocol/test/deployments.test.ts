@@ -259,6 +259,7 @@ describe("reading a record that holds together", () => {
     expect(base).not.toBeNull();
     if (base !== null && isEvmDeployment(base)) {
       expect(base.chainId).toBe(8453);
+      expect(typeof base.chainId).toBe("number");
       expect(base.feeBps).toBe(30);
       expect(base.tokens.USDC?.routes).toEqual([RouteKind.Cctp, RouteKind.AxelarIts]);
       expect(base.evidenceLimitations).toEqual([

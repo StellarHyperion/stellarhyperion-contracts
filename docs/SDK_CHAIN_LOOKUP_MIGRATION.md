@@ -47,6 +47,7 @@ testnet record or the reverse.
 
 ```ts
 import {
+  asCctpDomain,
   chainByCctpDomain,
   chainByEvmId,
   chainKeyFromId,
@@ -59,8 +60,9 @@ const testnetChains = chainsFor("testnet");
 const stellarTestnet = stellarChainFor("testnet");
 
 // CCTP domains are shared across networks, so the network argument is required.
-const mainnetStellar = chainByCctpDomain(27, "mainnet");
-const testnetStellar = chainByCctpDomain(27, "testnet");
+const stellarDomain = asCctpDomain(27);
+const mainnetStellar = chainByCctpDomain(stellarDomain, "mainnet");
+const testnetStellar = chainByCctpDomain(stellarDomain, "testnet");
 const sepolia = chainByEvmId(11_155_111);
 const sepoliaKey = chainKeyFromId(11_155_111);
 
@@ -131,6 +133,7 @@ registry membership.
 ```ts
 import {
   addressUrl,
+  asCctpDomain,
   cctpDomainName,
   chainByKey,
   isChainKey,
@@ -159,7 +162,7 @@ if (
   throw new Error("disabled fixture must not resolve as an enabled chain");
 }
 
-const label: string = cctpDomainName(1);
+const label: string = cctpDomainName(asCctpDomain(1));
 const transactionLink: string = txUrl(disabledAvalanche, "0xabc");
 const addressLink: string = addressUrl(
   disabledAvalanche,
@@ -188,6 +191,7 @@ the canonical key and network mode instead.
 ```ts
 import {
   chain,
+  asCctpDomain,
   chainByCctpDomain,
   chainByEvmId,
   chainByKey,
@@ -208,7 +212,7 @@ if (chainByKey(ethereum.name) !== null || chainByKey(sepolia.name) !== null) {
 // Selection stays on canonical identity and network context.
 const selectedMainnet = chainByEvmId(1);
 const selectedTestnet = chainByEvmId(11_155_111);
-const selectedByDomain = chainByCctpDomain(27, "testnet");
+const selectedByDomain = chainByCctpDomain(asCctpDomain(27), "testnet");
 if (
   selectedMainnet?.key !== "ethereum" ||
   selectedTestnet?.key !== "sepolia" ||
