@@ -1,8 +1,8 @@
 /**
- * `@hyperion/protocol`
+ * `Hyperion/protocol`
  *
- * The facts both halves of Hyperion have to agree on, in one place that neither the frontend nor
- * the backend owns.
+ * The facts both halves of Hyperion have to agree on, in one place that neither the frontend nor the
+ * backend owns.
  *
  * Hyperion is a router, not a bridge. It never decides on its own that a cross-chain message is
  * real; it hands transfers to rails that already made that decision and were audited for it, and
@@ -16,7 +16,7 @@
  * environment assumptions, because the same module is imported by a browser bundle and a Fastify
  * process and neither should be paying for the other's conveniences.
  *
- * The ABI modules are generated from the Foundry build and live behind `@hyperion/protocol/abi`,
+ * The ABI modules are generated from the Foundry build and live behind `@Hyperion/protocol/abi`,
  * so an app that only wants to format an amount does not drag forty kilobytes of JSON into its
  * bundle to get it.
  */
