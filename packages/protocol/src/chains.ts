@@ -22,6 +22,31 @@ export type ChainFamily = "stellar" | "evm";
 /** Mainnet or testnet. Never mixed inside a single deployment record. */
 export type NetworkMode = "mainnet" | "testnet";
 
+declare const evmChainIdBrand: unique symbol;
+/** An EVM chain id, kept distinct from provider-specific numeric domains. */
+export type EvmChainId = number & { readonly [evmChainIdBrand]: true };
+
+declare const cctpDomainBrand: unique symbol;
+/** A Circle CCTP domain, kept distinct from EVM chain ids. */
+export type CctpDomain = number & { readonly [cctpDomainBrand]: true };
+
+function providerNumber(value: number, label: string, minimum: number): number {
+  if (!Number.isInteger(value) || value < minimum || value > 0xffff_ffff) {
+    throw new RangeError(`${label} must be an integer from ${String(minimum)} through 4294967295`);
+  }
+  return value;
+}
+
+/** Explicitly convert an external numeric value to the EVM chain-id domain. */
+export function asEvmChainId(value: number): EvmChainId {
+  return providerNumber(value, "EVM chain id", 1) as EvmChainId;
+}
+
+/** Explicitly convert an external numeric value to the Circle CCTP domain. */
+export function asCctpDomain(value: number): CctpDomain {
+  return providerNumber(value, "CCTP domain", 0) as CctpDomain;
+}
+
 /** Hyperion's own name for a chain, which is what travels in a `Destination`. */
 export type ChainKey =
   | "stellar"
@@ -46,7 +71,7 @@ interface ChainBase {
    * Circle's domain number, or null where CCTP does not go. Not a chain id, not derived from one,
    * and not guessable.
    */
-  readonly cctpDomain: number | null;
+  readonly cctpDomain: CctpDomain | null;
   /**
    * Axelar's own name for this chain, or null where Axelar does not list it.
    *
@@ -110,7 +135,7 @@ export interface StellarChain extends ChainBase {
 
 export interface EvmChain extends ChainBase {
   readonly family: "evm";
-  readonly chainId: number;
+  readonly chainId: EvmChainId;
   readonly defaultRpcUrl: string;
   readonly defaultWsUrl: string | null;
   readonly nativeCurrency: NativeCurrency;
@@ -142,7 +167,7 @@ const STELLAR_MAINNET: StellarChain = {
   name: "Stellar",
   shortName: "Stellar",
   // Circle publishes Stellar as CCTP V2 domain 27.
-  cctpDomain: 27,
+  cctpDomain: asCctpDomain(27),
   axelarName: "stellar",
   networkPassphrase: "Public Global Stellar Network ; September 2015",
   defaultRpcUrl: "https://mainnet.sorobanrpc.com",
@@ -165,7 +190,7 @@ const STELLAR_TESTNET: StellarChain = {
   network: "testnet",
   name: "Stellar Testnet",
   shortName: "Stellar test",
-  cctpDomain: 27,
+  cctpDomain: asCctpDomain(27),
   axelarName: "stellar-2026-q1-2",
   networkPassphrase: "Test SDF Network ; September 2015",
   defaultRpcUrl: "https://soroban-testnet.stellar.org",
@@ -188,8 +213,8 @@ const ETHEREUM: EvmChain = {
   network: "mainnet",
   name: "Ethereum",
   shortName: "Ethereum",
-  chainId: 1,
-  cctpDomain: 0,
+  chainId: asEvmChainId(1),
+  cctpDomain: asCctpDomain(0),
   axelarName: "Ethereum",
   defaultRpcUrl: "https://eth.llamarpc.com",
   defaultWsUrl: null,
@@ -214,8 +239,8 @@ const SEPOLIA: EvmChain = {
   network: "testnet",
   name: "Ethereum Sepolia",
   shortName: "Sepolia",
-  chainId: 11_155_111,
-  cctpDomain: 0,
+  chainId: asEvmChainId(11_155_111),
+  cctpDomain: asCctpDomain(0),
   axelarName: "ethereum-sepolia",
   defaultRpcUrl: "https://ethereum-sepolia-rpc.publicnode.com",
   defaultWsUrl: null,
@@ -240,8 +265,8 @@ const BASE: EvmChain = {
   network: "mainnet",
   name: "Base",
   shortName: "Base",
-  chainId: 8453,
-  cctpDomain: 6,
+  chainId: asEvmChainId(8453),
+  cctpDomain: asCctpDomain(6),
   axelarName: "base",
   defaultRpcUrl: "https://mainnet.base.org",
   defaultWsUrl: null,
@@ -266,8 +291,8 @@ const BASE_SEPOLIA: EvmChain = {
   network: "testnet",
   name: "Base Sepolia",
   shortName: "Base test",
-  chainId: 84_532,
-  cctpDomain: 6,
+  chainId: asEvmChainId(84_532),
+  cctpDomain: asCctpDomain(6),
   axelarName: "base-sepolia",
   defaultRpcUrl: "https://sepolia.base.org",
   defaultWsUrl: null,
@@ -297,8 +322,8 @@ const ARC: EvmChain = {
   network: "mainnet",
   name: "Arc",
   shortName: "Arc",
-  chainId: 5042,
-  cctpDomain: 26,
+  chainId: asEvmChainId(5042),
+  cctpDomain: asCctpDomain(26),
   axelarName: null,
   defaultRpcUrl: "https://rpc.mainnet.arc.io",
   defaultWsUrl: "wss://rpc.mainnet.arc.io",
@@ -328,8 +353,8 @@ const ARC_TESTNET: EvmChain = {
   network: "testnet",
   name: "Arc Testnet",
   shortName: "Arc test",
-  chainId: 5_042_002,
-  cctpDomain: 26,
+  chainId: asEvmChainId(5_042_002),
+  cctpDomain: asCctpDomain(26),
   axelarName: "arc-8",
   defaultRpcUrl: "https://rpc.testnet.arc.io",
   defaultWsUrl: "wss://rpc.testnet.arc.io",
@@ -361,7 +386,7 @@ const LOCAL: EvmChain = {
   network: "testnet",
   name: "Local Anvil",
   shortName: "Local",
-  chainId: 31_337,
+  chainId: asEvmChainId(31_337),
   cctpDomain: null,
   axelarName: null,
   defaultRpcUrl: "http://127.0.0.1:8545",
@@ -573,7 +598,7 @@ export function chainKeyFromId(chainId: number): ChainKey | null {
 }
 
 /** A chain by its CCTP domain, which is what an inbound rail message names it by. */
-export function chainByCctpDomain(domain: number, network: NetworkMode): Chain | null {
+export function chainByCctpDomain(domain: CctpDomain, network: NetworkMode): Chain | null {
   for (const value of chainsFor(network)) {
     if (value.cctpDomain === domain) return value;
   }
@@ -633,7 +658,7 @@ export const CCTP_DOMAIN_NAMES: Readonly<Record<number, string>> = {
   27: "Stellar",
 };
 
-export function cctpDomainName(domain: number): string {
+export function cctpDomainName(domain: CctpDomain): string {
   return CCTP_DOMAIN_NAMES[domain] ?? `domain ${String(domain)}`;
 }
 
