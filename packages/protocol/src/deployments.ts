@@ -18,7 +18,8 @@
  * successor to migrate to.
  */
 import type { Hex } from "./bytes.js";
-import type { ChainKey } from "./chains.js";
+import { asEvmChainId } from "./chains.js";
+import type { ChainKey, EvmChainId } from "./chains.js";
 import { chain as chainConfig, isChainKey } from "./chains.js";
 import type { AssetIdentity, AssetRepresentation } from "./registry/assets.js";
 import { assetIdentityKey } from "./registry/assets.js";
@@ -114,7 +115,7 @@ export interface DeploymentLifecycle {
 export interface EvmDeployment extends DeploymentLifecycle {
   readonly family: "evm";
   readonly chain: ChainKey;
-  readonly chainId: number;
+  readonly chainId: EvmChainId;
   /** Public genesis hash binding this record to a network, beyond its chain ID. */
   readonly genesisBlockHash?: Hex;
   readonly positions: EvmDeploymentPositions;
@@ -428,7 +429,7 @@ function readEvmDeployment(
   path: string,
 ): EvmDeployment {
   const expectedChain = chainConfig(chain);
-  const chainId = asInteger(raw.chainId, `${path}.chainId`, 1);
+  const chainId = asEvmChainId(asInteger(raw.chainId, `${path}.chainId`, 1));
   if (expectedChain.family !== "evm" || chainId !== expectedChain.chainId) {
     fail(`${path}.chainId`, "does not match the selected chain");
   }
