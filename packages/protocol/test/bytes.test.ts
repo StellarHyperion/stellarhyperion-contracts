@@ -181,6 +181,23 @@ describe("plumbing", () => {
     expect(joined).toEqual(new Uint8Array([1, 2, 3]));
   });
 
+  it("does not alias partially overlapping views of the same fixture", () => {
+    const fixture = new Uint8Array([0x10, 0x11, 0x12, 0x13, 0x14, 0x15]);
+    const first = fixture.subarray(1, 4);
+    const second = fixture.subarray(3, 6);
+
+    const joined = concatBytes(first, second);
+    expect(joined).toEqual(new Uint8Array([0x11, 0x12, 0x13, 0x13, 0x14, 0x15]));
+
+    joined[0] = 0xff;
+    joined[5] = 0xee;
+
+    expect(joined).toEqual(new Uint8Array([0xff, 0x12, 0x13, 0x13, 0x14, 0xee]));
+    expect(fixture).toEqual(new Uint8Array([0x10, 0x11, 0x12, 0x13, 0x14, 0x15]));
+    expect(first).toEqual(new Uint8Array([0x11, 0x12, 0x13]));
+    expect(second).toEqual(new Uint8Array([0x13, 0x14, 0x15]));
+  });
+
   it("compares by content and by length", () => {
     expect(equalBytes(new Uint8Array([1, 2]), new Uint8Array([1, 2]))).toBe(true);
     expect(equalBytes(new Uint8Array([1, 2]), new Uint8Array([1, 3]))).toBe(false);

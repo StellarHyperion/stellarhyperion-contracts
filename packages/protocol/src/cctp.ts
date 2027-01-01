@@ -11,6 +11,8 @@
  */
 import { bytesToBigInt, fromHex, toHex } from "./bytes.js";
 import type { Hex } from "./bytes.js";
+import { asCctpDomain } from "./chains.js";
+import type { CctpDomain } from "./chains.js";
 import { fail } from "./errors.js";
 import { boundedBytes, byteLimit } from "./limits.js";
 import type { ByteParserLimits } from "./limits.js";
@@ -26,7 +28,7 @@ function cctpBytes(raw: Uint8Array | Hex, limits?: ByteParserLimits): Uint8Array
 }
 
 /** Circle's domain number for Stellar. */
-export const STELLAR_DOMAIN = 27;
+export const STELLAR_DOMAIN: CctpDomain = asCctpDomain(27);
 
 /** The version CCTP V2 headers carry, and the burn body version that pairs with it. */
 export const MESSAGE_VERSION = 1;
@@ -172,8 +174,8 @@ export const BURN_HOOK_DATA = 228;
 
 export interface CctpMessage {
   readonly version: number;
-  readonly sourceDomain: number;
-  readonly destinationDomain: number;
+  readonly sourceDomain: CctpDomain;
+  readonly destinationDomain: CctpDomain;
   /** The rail's own identifier. Thirty two bytes, and the only sane thing to key replay on. */
   readonly nonce: Hex;
   readonly sender: Hex;
@@ -208,8 +210,8 @@ export function parseCctpMessage(raw: Uint8Array | Hex, limits?: ByteParserLimit
   if (bytes.length < MSG_BODY) fail("MalformedMessage", "too short for a CCTP header");
   return {
     version: readU32(bytes, MSG_VERSION),
-    sourceDomain: readU32(bytes, MSG_SOURCE_DOMAIN),
-    destinationDomain: readU32(bytes, MSG_DESTINATION_DOMAIN),
+    sourceDomain: asCctpDomain(readU32(bytes, MSG_SOURCE_DOMAIN)),
+    destinationDomain: asCctpDomain(readU32(bytes, MSG_DESTINATION_DOMAIN)),
     nonce: readWord(bytes, MSG_NONCE),
     sender: readWord(bytes, MSG_SENDER),
     recipient: readWord(bytes, MSG_RECIPIENT),
