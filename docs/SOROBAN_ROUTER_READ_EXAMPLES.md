@@ -2,11 +2,13 @@
 
 These examples inspect the deployed router through Stellar Testnet RPC. Every command uses
 `--send=no`, so it simulates a read and does not sign or submit a transaction. Set the contract
-IDs before running the examples:
+IDs and the public address of an existing testnet account for the CLI simulation source.
+Replace all three placeholders; no secret key is needed:
 
 ```sh
 export ROUTER="C..."
 export TOKEN="C..."
+export STELLAR_ACCOUNT="G..."
 ```
 
 The `stellar contract invoke` CLI reads the router's Soroban specification and encodes each named
@@ -54,7 +56,8 @@ stellar contract invoke --id "$ROUTER" --network testnet --send=no -- \
 ```
 
 To include the exact destination-chain policy in the quote, pass the optional Soroban `String`
-value as a plain argument:
+value as a plain argument. Use the router's canonical destination (`sepolia`), not a rail's
+provider-specific alias:
 
 ```sh
 stellar contract invoke --id "$ROUTER" --network testnet --send=no -- \
@@ -62,7 +65,7 @@ stellar contract invoke --id "$ROUTER" --network testnet --send=no -- \
   --token "$TOKEN" \
   --amount 1000000000 \
   --destination_decimals 6 \
-  --destination_chain ethereum-sepolia
+  --destination_chain sepolia
 ```
 
 Each returned `RouteQuote` includes `gross_amount`, `fee`, `net_amount`,
