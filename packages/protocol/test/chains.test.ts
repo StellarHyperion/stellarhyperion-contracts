@@ -6,6 +6,8 @@ import {
   CHAIN_KEYS,
   MAINNET_CHAINS,
   TESTNET_CHAINS,
+  asCctpDomain,
+  asEvmChainId,
   addressUrl,
   canonicalChainKeyFor,
   cctpDomainName,
@@ -186,6 +188,17 @@ describe("chain ids", () => {
     expect(chainByEvmId(1337)?.key).toBe("local");
     expect(chainByEvmId(999_999)).toBeNull();
   });
+
+  it("keeps EVM chain ids and Circle domains distinct at SDK call sites", () => {
+    const chainId = asEvmChainId(8453);
+    const domain = asCctpDomain(6);
+    expect(chainByEvmId(chainId)?.key).toBe("base");
+    expect(chainByCctpDomain(domain, "mainnet")?.key).toBe("base");
+    // @ts-expect-error an EVM chain id is not a Circle CCTP domain
+    chainByCctpDomain(chainId, "mainnet");
+    expect(() => asCctpDomain(-1)).toThrow(RangeError);
+    expect(() => asEvmChainId(1.5)).toThrow(RangeError);
+  });
 });
 
 describe("CCTP domains", () => {
@@ -199,14 +212,14 @@ describe("CCTP domains", () => {
   it("shares a domain between a chain and its testnet, which is how Circle numbers them", () => {
     // Domain is per chain, not per network. Ethereum and Sepolia are both zero, and a lookup
     // that ignored the network would answer with whichever it found first.
-    expect(chainByCctpDomain(0, "mainnet")?.key).toBe("ethereum");
-    expect(chainByCctpDomain(0, "testnet")?.key).toBe("sepolia");
-    expect(chainByCctpDomain(6, "mainnet")?.key).toBe("base");
-    expect(chainByCctpDomain(6, "testnet")?.key).toBe("base-sepolia");
+    expect(chainByCctpDomain(asCctpDomain(0), "mainnet")?.key).toBe("ethereum");
+    expect(chainByCctpDomain(asCctpDomain(0), "testnet")?.key).toBe("sepolia");
+    expect(chainByCctpDomain(asCctpDomain(6), "mainnet")?.key).toBe("base");
+    expect(chainByCctpDomain(asCctpDomain(6), "testnet")?.key).toBe("base-sepolia");
   });
 
   it("answers null for a domain it has no chain for", () => {
-    expect(chainByCctpDomain(99, "mainnet")).toBeNull();
+    expect(chainByCctpDomain(asCctpDomain(99), "mainnet")).toBeNull();
   });
 
   it("names a domain even when there is no chain entry for it", () => {
@@ -214,8 +227,8 @@ describe("CCTP domains", () => {
     // something on the screen.
     expect(CCTP_DOMAIN_NAMES[27]).toBe("Stellar");
     expect(CCTP_DOMAIN_NAMES[26]).toBe("Arc");
-    expect(cctpDomainName(0)).toBe("Ethereum");
-    expect(cctpDomainName(4_242)).toContain("4242");
+    expect(cctpDomainName(asCctpDomain(0))).toBe("Ethereum");
+    expect(cctpDomainName(asCctpDomain(4_242))).toContain("4242");
   });
 });
 
@@ -460,8 +473,8 @@ describe("display labels shared across networks", () => {
     const test = chain("stellar-testnet");
     expect(main.explorer.name).toBe(test.explorer.name);
     expect(main.cctpDomain).toBe(test.cctpDomain);
-    expect(chainByCctpDomain(27, "mainnet")?.key).toBe("stellar");
-    expect(chainByCctpDomain(27, "testnet")?.key).toBe("stellar-testnet");
+    expect(chainByCctpDomain(asCctpDomain(27), "mainnet")?.key).toBe("stellar");
+    expect(chainByCctpDomain(asCctpDomain(27), "testnet")?.key).toBe("stellar-testnet");
     if (isStellarChain(main) && isStellarChain(test)) {
       expect(main.networkPassphrase).not.toBe(test.networkPassphrase);
     } else {
@@ -708,8 +721,8 @@ describe("registry diff", () => {
       {
         base: {
           ...evm("base"),
-          chainId: 9999,
-          cctpDomain: 99,
+          chainId: asEvmChainId(9999),
+          cctpDomain: asCctpDomain(99),
           defaultRpcUrl: "https://rpc.example.invalid",
           quirks: [],
         },
